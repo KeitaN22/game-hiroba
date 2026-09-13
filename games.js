@@ -462,4 +462,12 @@ const GAMES = [
     path: 'games/ai-quiz/index.html?v=3',
     desc: 'Claudeアプリ・Gemini・そうすけのプロAIの 3にんの なかから、いちばんかな？と おもう ものを えらぼう！',
   },
+  {
+    id: 'missile-attack',
+    title: 'そうすけの ミサイルこうげき',
+    emoji: '🚀',
+    color: '#2b2b44',
+    path: 'games/missile-attack/index.html',
+    desc: 'わるものが でてきたら タップして ミサイルを あてよう！15にん たおしたら クリア！',
+  },
 ];

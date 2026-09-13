@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの ミサイルこうげき</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #2b2b44 0%, #445c8f 100%); background-attachment: fixed; }
+
+  .stage-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+  }
+
+  .hud {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; font-size: 1.05rem; font-weight: bold;
+    background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px;
+    margin-bottom: 14px;
+  }
+
+  .arena {
+    position: relative;
+    width: 100%;
+    height: 480px;
+    background: linear-gradient(180deg, #0d1b3a 0%, #1e3a6b 100%);
+    border-radius: 20px;
+    box-shadow: 0 8px 0 rgba(0,0,0,0.2), 0 12px 24px rgba(0,0,0,0.25);
+    overflow: hidden;
+  }
+
+  .launcher {
+    position: absolute; bottom: 4%; left: 50%; transform: translateX(-50%);
+    font-size: 2.4rem;
+    z-index: 5;
+  }
+
+  .enemy {
+    position: absolute;
+    font-size: 2.4rem;
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+    user-select: none;
+    transition: top 0.1s linear;
+  }
+  .enemy.pop { animation: enemyPop 0.3s ease-in; }
+  @keyframes enemyPop {
+    0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(1.8); opacity: 0; }
+  }
+
+  .missile {
+    position: absolute;
+    font-size: 1.8rem;
+    transform: translate(-50%, -50%) rotate(-45deg);
+    z-index: 6;
+    transition: left 0.35s linear, top 0.35s linear;
+  }
+
+  .boom {
+    position: absolute;
+    font-size: 2.6rem;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    animation: boomPop 0.4s ease-out forwards;
+  }
+  @keyframes boomPop {
+    0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+    60% { transform: translate(-50%, -50%) scale(1.3); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+  }
+
+  .overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.75);
+    border-radius: 20px;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    color: #fff; text-align: center; z-index: 10; padding: 20px;
+    box-sizing: border-box;
+  }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.6; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+  <h1 class="game-title">🚀 そうすけの ミサイルこうげき</h1>
+
+  <div class="hud">
+    <span>🎯 たおした かず <span id="hitCount">0</span>/<span id="hitTotal">15</span></span>
+    <span>⏱️ <span id="timeDisplay">0.0</span> びょう</span>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="arena" id="arena">
+      <span class="launcher" id="launcher">🛰️</span>
+
+      <div class="overlay" id="startOverlay">
+        <h2>🚀 ミサイルこうげき</h2>
+        <p>
+          わるものが でてきたら、タップして ミサイルを あてよう！<br>
+          15にん たおしたら クリアだよ！
+        </p>
+        <button class="big-btn" id="startBtn">▶ スタート</button>
+      </div>
+
+      <div class="overlay hide" id="endOverlay">
+        <h2>🎉 クリア！ 🎉</h2>
+        <p id="endText"></p>
+        <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=2"></script>
+  <script>
+    const muteBtn = document.getElementById('muteBtn');
+    muteBtn.addEventListener('click', () => {
+      const isMuted = GameAudio.toggleMute();
+      muteBtn.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    const ENEMY_EMOJIS = ['👹', '👺', '🧌', '👻'];
+    const TARGET_HITS = 15;
+    const LAUNCHER_POS = { x: 50, y: 94 };
+
+    const arenaEl = document.getElementById('arena');
+    const hitCountEl = document.getElementById('hitCount');
+    const hitTotalEl = document.getElementById('hitTotal');
+    const timeDisplayEl = document.getElementById('timeDisplay');
+    const startOverlay = document.getElementById('startOverlay');
+    const endOverlay = document.getElementById('endOverlay');
+    const endTextEl = document.getElementById('endText');
+
+    hitTotalEl.textContent = TARGET_HITS;
+
+    let playing = false;
+    let hitCount = 0;
+    let enemies = [];
+    let nextEnemyId = 1;
+    let spawnTimer = null;
+    let moveTimer = null;
+    let startTime = 0;
+    let clockTimer = null;
+
+    function pxOf(pctX, pctY) {
+      return { x: arenaEl.clientWidth * pctX / 100, y: arenaEl.clientHeight * pctY / 100 };
+    }
+
+    function spawnEnemy() {
+      if (!playing) return;
+      if (enemies.length >= 5) return;
+      const x = 10 + Math.random() * 80;
+      const y = 10 + Math.random() * 25;
+      const emoji = ENEMY_EMOJIS[Math.floor(Math.random() * ENEMY_EMOJIS.length)];
+      const enemy = { id: nextEnemyId++, x, y, dir: Math.random() < 0.5 ? -1 : 1 };
+      const el = document.createElement('span');
+      el.className = 'enemy';
+      el.textContent = emoji;
+      el.style.left = x + '%';
+      el.style.top = y + '%';
+      el.addEventListener('click', () => fireAt(enemy, el));
+      arenaEl.appendChild(el);
+      enemy.el = el;
+      enemies.push(enemy);
+    }
+
+    function moveEnemies() {
+      if (!playing) return;
+      enemies.forEach(e => {
+        e.x += e.dir * 2;
+        if (e.x < 6 || e.x > 94) e.dir *= -1;
+        e.x = Math.max(6, Math.min(94, e.x));
+        e.el.style.left = e.x + '%';
+      });
+    }
+
+    function fireAt(enemy, el) {
+      if (!playing || enemy.hit) return;
+      enemy.hit = true;
+      const startP = pxOf(LAUNCHER_POS.x, LAUNCHER_POS.y);
+      const targetP = pxOf(enemy.x, enemy.y);
+      const missile = document.createElement('span');
+      missile.className = 'missile';
+      missile.textContent = '🚀';
+      missile.style.left = startP.x + 'px';
+      missile.style.top = startP.y + 'px';
+      arenaEl.appendChild(missile);
+      GameAudio.playClickTick();
+
+      void missile.offsetWidth;
+      missile.style.left = targetP.x + 'px';
+      missile.style.top = targetP.y + 'px';
+
+      setTimeout(() => {
+        missile.remove();
+        el.classList.add('pop');
+        GameAudio.playPunchImpact();
+        const boom = document.createElement('span');
+        boom.className = 'boom';
+        boom.textContent = '💥';
+        boom.style.left = enemy.x + '%';
+        boom.style.top = enemy.y + '%';
+        arenaEl.appendChild(boom);
+        setTimeout(() => {
+          boom.remove();
+          el.remove();
+        }, 400);
+
+        enemies = enemies.filter(e => e.id !== enemy.id);
+        hitCount++;
+        hitCountEl.textContent = hitCount;
+        if (hitCount >= TARGET_HITS) {
+          winGame();
+        }
+      }, 380);
+    }
+
+    function winGame() {
+      playing = false;
+      clearInterval(spawnTimer);
+      clearInterval(moveTimer);
+      clearInterval(clockTimer);
+      const elapsed = (performance.now() - startTime) / 1000;
+      GameAudio.stopBGM();
+      GameAudio.playClearFanfare();
+      endTextEl.textContent = `${TARGET_HITS}にんの わるものを ${elapsed.toFixed(1)}びょうで たおしたよ！すごい！`;
+      endOverlay.classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'missile-attack', score: elapsed, higherIsBetter: false, unit: 'びょう', title: '🚀 ミサイルこうげき ランキング' });
+    }
+
+    function startGame() {
+      playing = true;
+      hitCount = 0;
+      hitCountEl.textContent = '0';
+      timeDisplayEl.textContent = '0.0';
+      enemies.forEach(e => e.el.remove());
+      enemies = [];
+      document.querySelectorAll('.missile, .boom').forEach(el => el.remove());
+      startOverlay.classList.add('hide');
+      endOverlay.classList.add('hide');
+      startTime = performance.now();
+      GameAudio.playBGM();
+      clearInterval(spawnTimer);
+      clearInterval(moveTimer);
+      clearInterval(clockTimer);
+      spawnTimer = setInterval(spawnEnemy, 1200);
+      moveTimer = setInterval(moveEnemies, 100);
+      clockTimer = setInterval(() => {
+        if (!playing) return;
+        timeDisplayEl.textContent = ((performance.now() - startTime) / 1000).toFixed(1);
+      }, 100);
+      spawnEnemy();
+    }
+
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('retryBtn').addEventListener('click', startGame);
+  </script>
+</body>
+</html>
