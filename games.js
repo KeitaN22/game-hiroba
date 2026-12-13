@@ -483,7 +483,7 @@ const GAMES = [
     title: 'そうすけの バスケットボール',
     emoji: '🏀',
     color: '#FF7E5F',
-    path: 'games/basketball/index.html',
-    desc: 'うごく せんが みどりの ところで シュート！30びょうで なんかい ゴールできるかな？',
+    path: 'games/basketball/index.html?v=2',
+    desc: 'うごく せんが みどりの ところで シュート！パスで ひとが いれかわるよ。30びょうで なんかい ゴールできるかな？',
   },
 ];

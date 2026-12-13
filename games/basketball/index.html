@@ -52,7 +52,14 @@
     position: absolute; font-size: 2.4rem; transform: translate(-50%, -50%); z-index: 5;
     transition: left 0.5s ease-out, top 0.5s cubic-bezier(.3,1.4,.6,1);
   }
-  .player { position: absolute; left: 50%; bottom: 3%; transform: translateX(-50%); font-size: 3.4rem; z-index: 4; }
+  .player { position: absolute; left: 50%; bottom: 3%; transform: translateX(-50%); font-size: 3.4rem; z-index: 4; transition: left 0.4s ease-in-out; }
+  .pass-btn {
+    font-size: 1.4rem; font-weight: bold; padding: 22px 36px; border: none; border-radius: 999px;
+    background: #4C7BF3; color: #fff; cursor: pointer; user-select: none; touch-action: manipulation;
+    box-shadow: 0 6px 0 #2f56c9;
+  }
+  .pass-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #2f56c9; }
+  .pass-btn:disabled { opacity: 0.5; cursor: default; }
 
   .pop-msg {
     position: absolute; left: 50%; top: 34%; transform: translateX(-50%);
@@ -61,9 +68,9 @@
   .pop-msg.show { animation: popMsg 0.8s ease-out; }
   @keyframes popMsg { 0% { opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 
-  .shoot-wrap { display: flex; justify-content: center; margin-top: 18px; }
+  .shoot-wrap { display: flex; justify-content: center; gap: 14px; margin-top: 18px; }
   .shoot-btn {
-    font-size: 1.4rem; font-weight: bold; padding: 22px 70px; border: none; border-radius: 999px;
+    font-size: 1.4rem; font-weight: bold; padding: 22px 44px; border: none; border-radius: 999px;
     background: #FF5D8F; color: #fff; cursor: pointer; user-select: none; touch-action: manipulation;
     box-shadow: 0 6px 0 #c73f6a;
   }
@@ -100,6 +107,7 @@
         <div class="aim-marker" id="aimMarker"></div>
       </div>
       <span class="player" id="player">🧒</span>
+      <span class="player" id="mate">👧</span>
       <span class="ball" id="ball">🏀</span>
       <span class="pop-msg" id="popMsg"></span>
 
@@ -121,6 +129,7 @@
 
     <div class="shoot-wrap">
       <button class="shoot-btn" id="shootBtn" disabled>🏀 シュート！</button>
+      <button class="pass-btn" id="passBtn" disabled>🤝 パス</button>
     </div>
   </div>
 
@@ -145,6 +154,20 @@
     const ballEl = document.getElementById('ball');
     const popMsgEl = document.getElementById('popMsg');
     const shootBtn = document.getElementById('shootBtn');
+    const passBtn = document.getElementById('passBtn');
+    const playerEl = document.getElementById('player');
+    const mateEl = document.getElementById('mate');
+    const SIDE_X = 18;
+    let shooterIdx = 0;
+    const people = [playerEl, mateEl];
+    function layoutPeople() {
+      people[shooterIdx].style.left = '50%';
+      people[1 - shooterIdx].style.left = SIDE_X + '%';
+    }
+    function setButtons(enabled) {
+      shootBtn.disabled = !enabled;
+      passBtn.disabled = !enabled;
+    }
     const scoreDisplayEl = document.getElementById('scoreDisplay');
     const timeDisplayEl = document.getElementById('timeDisplay');
     const startOverlay = document.getElementById('startOverlay');
@@ -194,7 +217,7 @@
     function shoot() {
       if (!playing || shooting) return;
       shooting = true;
-      shootBtn.disabled = true;
+      setButtons(false);
       const made = Math.abs(aimX - HOOP_X) <= zone;
       // ball flies to the hoop line at the aimed x (relative to court width, tracks span 6%..94%)
       const courtX = 6 + aimX * 0.88;
@@ -222,18 +245,39 @@
       setTimeout(() => {
         resetBall();
         shooting = false;
-        if (playing) shootBtn.disabled = false;
+        if (playing) setButtons(true);
       }, 1050);
     }
 
+    // パス: ボールを となりの ひとに わたして、ふたりが いれかわる
+    function pass() {
+      if (!playing || shooting) return;
+      shooting = true;
+      setButtons(false);
+      GameAudio.playClickTick();
+      void ballEl.offsetWidth;
+      placeBall(SIDE_X, 78);                 // ball flies to the teammate
+      setTimeout(() => {
+        shooterIdx = 1 - shooterIdx;         // swap people
+        layoutPeople();
+        placeBall(50, 78);                   // new shooter brings the ball to the center
+        showMsg('🤝 パス！');
+      }, 520);
+      setTimeout(() => {
+        shooting = false;
+        if (playing) setButtons(true);
+      }, 1000);
+    }
+
     shootBtn.addEventListener('click', shoot);
+    passBtn.addEventListener('click', pass);
     window.addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); shoot(); } });
 
     function endGame() {
       playing = false;
       clearInterval(tickTimer);
       clearInterval(clockTimer);
-      shootBtn.disabled = true;
+      setButtons(false);
       GameAudio.stopBGM();
       GameAudio.playClearFanfare();
       endTextEl.textContent = `30びょうで ${score}かい ゴールしたよ！`;
@@ -248,10 +292,12 @@
       scoreDisplayEl.textContent = '0';
       timeDisplayEl.textContent = String(GAME_SEC);
       renderZone();
+      shooterIdx = 0;
+      layoutPeople();
       resetBall();
       startOverlay.classList.add('hide');
       endOverlay.classList.add('hide');
-      shootBtn.disabled = false;
+      setButtons(true);
       GameAudio.playBGM();
       clearInterval(tickTimer); clearInterval(clockTimer);
       tickTimer = setInterval(tick, TICK_MS);
@@ -266,6 +312,7 @@
     document.getElementById('retryBtn').addEventListener('click', startGame);
 
     renderZone();
+    layoutPeople();
     resetBall();
   </script>
 </body>
