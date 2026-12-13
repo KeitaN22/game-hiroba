@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの バスケットボール</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #FFB88C 0%, #FF7E5F 100%); background-attachment: fixed; }
+
+  .stage-wrap { position: relative; width: 100%; max-width: 460px; }
+
+  .hud {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; font-size: 1.05rem; font-weight: bold;
+    background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px; margin-bottom: 14px;
+  }
+
+  .court {
+    position: relative; height: 420px; border-radius: 24px; overflow: hidden;
+    background: linear-gradient(180deg, #FFE0B2 0%, #D9A066 100%);
+    box-shadow: 0 8px 0 rgba(0,0,0,0.2), 0 12px 24px rgba(0,0,0,0.25);
+  }
+  .court::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 28%;
+    background: repeating-linear-gradient(90deg, #C98B4B 0 40px, #D9A066 40px 80px);
+  }
+
+  .backboard {
+    position: absolute; top: 8%; left: 50%; transform: translateX(-50%);
+    width: 120px; height: 70px; background: #fff; border: 5px solid #444; border-radius: 8px;
+  }
+  .rim {
+    position: absolute; top: 24%; left: 50%; transform: translateX(-50%);
+    width: 80px; height: 8px; background: #FF5D3B; border-radius: 6px;
+  }
+  .net { position: absolute; top: calc(24% + 8px); left: 50%; transform: translateX(-50%); font-size: 1.6rem; opacity: 0.8; }
+
+  .aim-track {
+    position: absolute; left: 6%; right: 6%; top: 46%; height: 10px;
+    background: rgba(255,255,255,0.5); border-radius: 999px;
+  }
+  .aim-zone {
+    position: absolute; top: -4px; height: 18px; border-radius: 999px; background: rgba(76,175,80,0.7);
+    left: 50%; transform: translateX(-50%);
+  }
+  .aim-marker {
+    position: absolute; top: -8px; width: 8px; height: 26px; border-radius: 4px; background: #222;
+    transform: translateX(-50%);
+  }
+
+  .ball {
+    position: absolute; font-size: 2.4rem; transform: translate(-50%, -50%); z-index: 5;
+    transition: left 0.5s ease-out, top 0.5s cubic-bezier(.3,1.4,.6,1);
+  }
+  .player { position: absolute; left: 50%; bottom: 3%; transform: translateX(-50%); font-size: 3.4rem; z-index: 4; }
+
+  .pop-msg {
+    position: absolute; left: 50%; top: 34%; transform: translateX(-50%);
+    font-size: 1.5rem; font-weight: bold; color: #fff; text-shadow: 2px 2px 0 #000; opacity: 0; z-index: 8; white-space: nowrap;
+  }
+  .pop-msg.show { animation: popMsg 0.8s ease-out; }
+  @keyframes popMsg { 0% { opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+  .shoot-wrap { display: flex; justify-content: center; margin-top: 18px; }
+  .shoot-btn {
+    font-size: 1.4rem; font-weight: bold; padding: 22px 70px; border: none; border-radius: 999px;
+    background: #FF5D8F; color: #fff; cursor: pointer; user-select: none; touch-action: manipulation;
+    box-shadow: 0 6px 0 #c73f6a;
+  }
+  .shoot-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #c73f6a; }
+  .shoot-btn:disabled { opacity: 0.5; cursor: default; }
+
+  .overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.75); border-radius: 24px;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box;
+  }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.6; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+  <h1 class="game-title">🏀 そうすけの バスケットボール</h1>
+
+  <div class="hud">
+    <span>🏀 ゴール <span id="scoreDisplay">0</span></span>
+    <span>⏱️ のこり <span id="timeDisplay">30</span> びょう</span>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="court" id="court">
+      <div class="backboard"></div>
+      <div class="rim"></div>
+      <div class="net">🥅</div>
+      <div class="aim-track" id="aimTrack">
+        <div class="aim-zone" id="aimZone"></div>
+        <div class="aim-marker" id="aimMarker"></div>
+      </div>
+      <span class="player" id="player">🧒</span>
+      <span class="ball" id="ball">🏀</span>
+      <span class="pop-msg" id="popMsg"></span>
+
+      <div class="overlay" id="startOverlay">
+        <h2>🏀 バスケットボール</h2>
+        <p>
+          くろい せんが うごくよ。みどりの ところに きたら「シュート！」を おそう！<br>
+          30びょうで なんかい ゴールできるかな？
+        </p>
+        <button class="big-btn" id="startBtn">▶ スタート</button>
+      </div>
+
+      <div class="overlay hide" id="endOverlay">
+        <h2>⏰ タイムアップ！</h2>
+        <p id="endText"></p>
+        <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+      </div>
+    </div>
+
+    <div class="shoot-wrap">
+      <button class="shoot-btn" id="shootBtn" disabled>🏀 シュート！</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=2"></script>
+  <script>
+    const muteBtn = document.getElementById('muteBtn');
+    muteBtn.addEventListener('click', () => {
+      const isMuted = GameAudio.toggleMute();
+      muteBtn.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    const GAME_SEC = 30;
+    const TICK_MS = 30;
+    const START_ZONE = 12;   // half-width of green zone (% of track)
+    const MIN_ZONE = 5;
+    const HOOP_X = 50;
+
+    const courtEl = document.getElementById('court');
+    const aimMarkerEl = document.getElementById('aimMarker');
+    const aimZoneEl = document.getElementById('aimZone');
+    const ballEl = document.getElementById('ball');
+    const popMsgEl = document.getElementById('popMsg');
+    const shootBtn = document.getElementById('shootBtn');
+    const scoreDisplayEl = document.getElementById('scoreDisplay');
+    const timeDisplayEl = document.getElementById('timeDisplay');
+    const startOverlay = document.getElementById('startOverlay');
+    const endOverlay = document.getElementById('endOverlay');
+    const endTextEl = document.getElementById('endText');
+
+    let playing = false, shooting = false;
+    let aimX = 50, aimDir = 1, aimSpeed = 1.6;
+    let zone = START_ZONE;
+    let score = 0, timeLeft = GAME_SEC;
+    let tickTimer = null, clockTimer = null;
+
+    function pxOf(px, py) { return { x: courtEl.clientWidth * px / 100, y: courtEl.clientHeight * py / 100 }; }
+
+    function placeBall(pctX, pctY) {
+      const p = pxOf(pctX, pctY);
+      ballEl.style.left = p.x + 'px';
+      ballEl.style.top = p.y + 'px';
+    }
+    function resetBall() {
+      ballEl.style.transition = 'none';
+      placeBall(50, 78);
+      void ballEl.offsetWidth;
+      ballEl.style.transition = '';
+    }
+
+    function renderZone() {
+      aimZoneEl.style.width = (zone * 2) + '%';
+      aimZoneEl.style.left = HOOP_X + '%';
+    }
+
+    function showMsg(text) {
+      popMsgEl.textContent = text;
+      popMsgEl.classList.remove('show');
+      void popMsgEl.offsetWidth;
+      popMsgEl.classList.add('show');
+    }
+
+    function tick() {
+      if (!playing) return;
+      aimX += aimDir * aimSpeed;
+      if (aimX >= 100) { aimX = 100; aimDir = -1; }
+      if (aimX <= 0) { aimX = 0; aimDir = 1; }
+      aimMarkerEl.style.left = aimX + '%';
+    }
+
+    function shoot() {
+      if (!playing || shooting) return;
+      shooting = true;
+      shootBtn.disabled = true;
+      const made = Math.abs(aimX - HOOP_X) <= zone;
+      // ball flies to the hoop line at the aimed x (relative to court width, tracks span 6%..94%)
+      const courtX = 6 + aimX * 0.88;
+      GameAudio.playClickTick();
+      void ballEl.offsetWidth;
+      placeBall(courtX, 26);
+
+      setTimeout(() => {
+        if (made) {
+          score++;
+          scoreDisplayEl.textContent = score;
+          showMsg('🎉 ナイスシュート！');
+          GameAudio.playClearFanfare();
+          placeBall(50, 38);          // drops through the net
+          aimSpeed = Math.min(3.4, aimSpeed + 0.12);
+          zone = Math.max(MIN_ZONE, zone - 0.4);
+          renderZone();
+        } else {
+          showMsg('😢 おしい！');
+          GameAudio.playFailBuzz();
+          placeBall(courtX + (courtX < 50 ? -12 : 12), 50);   // bounces off
+        }
+      }, 520);
+
+      setTimeout(() => {
+        resetBall();
+        shooting = false;
+        if (playing) shootBtn.disabled = false;
+      }, 1050);
+    }
+
+    shootBtn.addEventListener('click', shoot);
+    window.addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); shoot(); } });
+
+    function endGame() {
+      playing = false;
+      clearInterval(tickTimer);
+      clearInterval(clockTimer);
+      shootBtn.disabled = true;
+      GameAudio.stopBGM();
+      GameAudio.playClearFanfare();
+      endTextEl.textContent = `30びょうで ${score}かい ゴールしたよ！`;
+      endOverlay.classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'basketball', score: score, higherIsBetter: true, unit: 'ゴール', title: '🏀 バスケットボール ランキング' });
+    }
+
+    function startGame() {
+      playing = true; shooting = false;
+      score = 0; timeLeft = GAME_SEC;
+      aimX = 50; aimDir = 1; aimSpeed = 1.6; zone = START_ZONE;
+      scoreDisplayEl.textContent = '0';
+      timeDisplayEl.textContent = String(GAME_SEC);
+      renderZone();
+      resetBall();
+      startOverlay.classList.add('hide');
+      endOverlay.classList.add('hide');
+      shootBtn.disabled = false;
+      GameAudio.playBGM();
+      clearInterval(tickTimer); clearInterval(clockTimer);
+      tickTimer = setInterval(tick, TICK_MS);
+      clockTimer = setInterval(() => {
+        timeLeft--;
+        timeDisplayEl.textContent = timeLeft;
+        if (timeLeft <= 0) endGame();
+      }, 1000);
+    }
+
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('retryBtn').addEventListener('click', startGame);
+
+    renderZone();
+    resetBall();
+  </script>
+</body>
+</html>

@@ -478,4 +478,12 @@ const GAMES = [
     path: 'games/mama-sleep/index.html',
     desc: 'ママが ねてる あいだに ゲームしよう！ママが きたら すぐ やめてね。みつかったら ❤️が へるよ！',
   },
+  {
+    id: 'basketball',
+    title: 'そうすけの バスケットボール',
+    emoji: '🏀',
+    color: '#FF7E5F',
+    path: 'games/basketball/index.html',
+    desc: 'うごく せんが みどりの ところで シュート！30びょうで なんかい ゴールできるかな？',
+  },
 ];
