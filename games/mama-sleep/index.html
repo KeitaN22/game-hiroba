@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの ママに ないしょゲーム</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #2b2b44 0%, #6B4A8E 100%); background-attachment: fixed; }
+
+  .stage-wrap { position: relative; width: 100%; max-width: 460px; }
+
+  .hud {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; font-size: 1.05rem; font-weight: bold;
+    background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px;
+    margin-bottom: 14px;
+  }
+
+  .room {
+    position: relative;
+    height: 360px;
+    border-radius: 24px;
+    box-shadow: 0 8px 0 rgba(0,0,0,0.25), 0 12px 24px rgba(0,0,0,0.3);
+    overflow: hidden;
+    transition: background 0.4s ease;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  }
+  .room.asleep { background: linear-gradient(180deg, #1a1a3a 0%, #3a2e5c 100%); }
+  .room.coming { background: linear-gradient(180deg, #5c4a1e 0%, #8a6d2a 100%); }
+  .room.here { background: linear-gradient(180deg, #7a1e1e 0%, #c43d3d 100%); }
+
+  .mom-emoji { font-size: 4.5rem; transition: transform 0.2s ease; }
+  .room.coming .mom-emoji { animation: momWalk 0.4s ease-in-out infinite alternate; }
+  @keyframes momWalk {
+    0% { transform: translateX(-10px); }
+    100% { transform: translateX(10px); }
+  }
+  .mom-status {
+    font-size: 1.15rem; font-weight: bold; color: #fff;
+    background: rgba(0,0,0,0.35); padding: 6px 20px; border-radius: 999px;
+  }
+
+  .game-device { font-size: 3rem; transition: opacity 0.2s ease, transform 0.2s ease; }
+  .game-device.playing { transform: scale(1.2) rotate(-6deg); }
+  .game-device.hidden { opacity: 0.15; }
+
+  .play-bar-wrap {
+    width: 80%; height: 16px; background: rgba(255,255,255,0.3); border-radius: 999px; overflow: hidden;
+  }
+  .play-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #7CFF7C, #FFE985); transition: width 0.1s linear; }
+
+  .hold-wrap { display: flex; justify-content: center; margin-top: 18px; }
+  .hold-btn {
+    font-size: 1.3rem; font-weight: bold; padding: 22px 56px; border: none; border-radius: 999px;
+    background: #4CAF50; color: #fff; cursor: pointer; user-select: none; touch-action: none;
+    box-shadow: 0 6px 0 #2e7d32;
+  }
+  .hold-btn.holding { background: #FF9A56; box-shadow: 0 6px 0 #c96e2e; }
+  .hold-btn:disabled { opacity: 0.5; cursor: default; }
+
+  .overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.8);
+    border-radius: 24px;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box;
+  }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.6; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+  <h1 class="game-title">🤫 ママに ないしょゲーム</h1>
+
+  <div class="hud">
+    <span>❤️ <span id="livesDisplay">3</span></span>
+    <span>🎮 あそんだ <span id="playedDisplay">0.0</span>/<span id="goalDisplay">20</span> びょう</span>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="room asleep" id="room">
+      <span class="mom-emoji" id="momEmoji">😴</span>
+      <span class="mom-status" id="momStatus">ママは ねてるよ。あそぼう！</span>
+      <span class="game-device" id="gameDevice">🎮</span>
+      <div class="play-bar-wrap"><div class="play-bar-fill" id="playBarFill"></div></div>
+
+      <div class="overlay" id="startOverlay">
+        <h2>🤫 ママに ないしょゲーム</h2>
+        <p>
+          ママが ねてる あいだは「あそぶ」ボタンを おしつづけて ゲームしよう！<br>
+          ママが くるよ！って なったら すぐ ボタンを はなして ゲームを やめてね。<br>
+          ママに みつかったら ❤️が へるよ。20びょう あそべたら クリア！
+        </p>
+        <button class="big-btn" id="startBtn">▶ スタート</button>
+      </div>
+
+      <div class="overlay hide" id="endOverlay">
+        <h2 id="endTitle">-</h2>
+        <p id="endText"></p>
+        <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+      </div>
+    </div>
+
+    <div class="hold-wrap">
+      <button class="hold-btn" id="holdBtn" disabled>🎮 あそぶ（おしつづける）</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=2"></script>
+  <script>
+    const muteBtn = document.getElementById('muteBtn');
+    muteBtn.addEventListener('click', () => {
+      const isMuted = GameAudio.toggleMute();
+      muteBtn.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    const PLAY_GOAL_SEC = 20;
+    const START_LIVES = 3;
+    const TICK_MS = 100;
+    const ASLEEP_MIN = 25, ASLEEP_MAX = 45;   // ticks
+    const COMING_TICKS = 10;                  // warning (1s)
+    const HERE_MIN = 15, HERE_MAX = 30;       // ticks
+
+    const roomEl = document.getElementById('room');
+    const momEmojiEl = document.getElementById('momEmoji');
+    const momStatusEl = document.getElementById('momStatus');
+    const gameDeviceEl = document.getElementById('gameDevice');
+    const playBarFillEl = document.getElementById('playBarFill');
+    const holdBtn = document.getElementById('holdBtn');
+    const livesDisplayEl = document.getElementById('livesDisplay');
+    const playedDisplayEl = document.getElementById('playedDisplay');
+    const goalDisplayEl = document.getElementById('goalDisplay');
+    const startOverlay = document.getElementById('startOverlay');
+    const endOverlay = document.getElementById('endOverlay');
+    const endTitleEl = document.getElementById('endTitle');
+    const endTextEl = document.getElementById('endText');
+
+    goalDisplayEl.textContent = PLAY_GOAL_SEC;
+
+    let playing = false;
+    let momState = 'asleep'; // 'asleep' | 'coming' | 'here'
+    let stateTicksLeft = 0;
+    let holding = false;
+    let lives = START_LIVES;
+    let playedSec = 0;
+    let elapsedSec = 0;
+    let tickTimer = null;
+    let caughtCooldown = 0;
+
+    function randTicks(min, max) { return min + Math.floor(Math.random() * (max - min + 1)); }
+
+    function setMomState(state) {
+      momState = state;
+      roomEl.className = 'room ' + state;
+      if (state === 'asleep') {
+        momEmojiEl.textContent = '😴';
+        momStatusEl.textContent = 'ママは ねてるよ。あそぼう！';
+        stateTicksLeft = randTicks(ASLEEP_MIN, ASLEEP_MAX);
+      } else if (state === 'coming') {
+        momEmojiEl.textContent = '👣';
+        momStatusEl.textContent = 'ママが くるよ…！ やめる じゅんび！';
+        stateTicksLeft = COMING_TICKS;
+        GameAudio.playClickTick();
+      } else {
+        momEmojiEl.textContent = '👩';
+        momStatusEl.textContent = 'ママが いる！ ゲームを やめて！';
+        stateTicksLeft = randTicks(HERE_MIN, HERE_MAX);
+        GameAudio.playFailBuzz();
+      }
+    }
+
+    function startHolding() {
+      if (!playing) return;
+      holding = true;
+      holdBtn.classList.add('holding');
+      gameDeviceEl.classList.add('playing');
+    }
+    function stopHolding() {
+      holding = false;
+      holdBtn.classList.remove('holding');
+      gameDeviceEl.classList.remove('playing');
+    }
+
+    holdBtn.addEventListener('pointerdown', startHolding);
+    holdBtn.addEventListener('pointerup', stopHolding);
+    holdBtn.addEventListener('pointerleave', stopHolding);
+    holdBtn.addEventListener('pointercancel', stopHolding);
+    window.addEventListener('keydown', (e) => { if (e.code === 'Space') startHolding(); });
+    window.addEventListener('keyup', (e) => { if (e.code === 'Space') stopHolding(); });
+
+    function onCaught() {
+      lives--;
+      livesDisplayEl.textContent = lives;
+      caughtCooldown = 10; // 1s grace so one catch isn't counted many times
+      momStatusEl.textContent = '😱 ママに みつかった！';
+      GameAudio.playFailBuzz();
+      stopHolding();
+      if (lives <= 0) loseGame();
+    }
+
+    function tick() {
+      if (!playing) return;
+      elapsedSec += TICK_MS / 1000;
+      if (caughtCooldown > 0) caughtCooldown--;
+
+      // game time accrues only while holding and mom is not here
+      if (holding && momState !== 'here' && caughtCooldown === 0) {
+        playedSec += TICK_MS / 1000;
+        playedDisplayEl.textContent = playedSec.toFixed(1);
+        playBarFillEl.style.width = Math.min(100, playedSec / PLAY_GOAL_SEC * 100) + '%';
+        if (playedSec >= PLAY_GOAL_SEC) { winGame(); return; }
+      }
+
+      // caught: still playing while mom is here
+      if (holding && momState === 'here' && caughtCooldown === 0) {
+        onCaught();
+        if (!playing) return;
+      }
+
+      stateTicksLeft--;
+      if (stateTicksLeft <= 0) {
+        if (momState === 'asleep') setMomState('coming');
+        else if (momState === 'coming') setMomState('here');
+        else setMomState('asleep');
+      }
+    }
+
+    function winGame() {
+      playing = false;
+      clearInterval(tickTimer);
+      stopHolding();
+      holdBtn.disabled = true;
+      GameAudio.stopBGM();
+      GameAudio.playClearFanfare();
+      endTitleEl.textContent = '🎉 ないしょで あそべた！ 🎉';
+      endTextEl.textContent = `${elapsedSec.toFixed(1)}びょうで ${PLAY_GOAL_SEC}びょう あそべたよ！のこり ❤️${lives}こ`;
+      endOverlay.classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'mama-sleep', score: elapsedSec, higherIsBetter: false, unit: 'びょう', title: '🤫 ママに ないしょゲーム ランキング' });
+    }
+
+    function loseGame() {
+      playing = false;
+      clearInterval(tickTimer);
+      stopHolding();
+      holdBtn.disabled = true;
+      GameAudio.stopBGM();
+      endTitleEl.textContent = '😱 ゲームを とりあげられた！';
+      endTextEl.textContent = `${playedSec.toFixed(1)}びょう あそべたよ。もういちど ちょうせん しよう！`;
+      endOverlay.classList.remove('hide');
+    }
+
+    function startGame() {
+      playing = true;
+      lives = START_LIVES;
+      playedSec = 0;
+      elapsedSec = 0;
+      caughtCooldown = 0;
+      livesDisplayEl.textContent = lives;
+      playedDisplayEl.textContent = '0.0';
+      playBarFillEl.style.width = '0%';
+      holdBtn.disabled = false;
+      startOverlay.classList.add('hide');
+      endOverlay.classList.add('hide');
+      setMomState('asleep');
+      GameAudio.playBGM();
+      clearInterval(tickTimer);
+      tickTimer = setInterval(tick, TICK_MS);
+    }
+
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('retryBtn').addEventListener('click', startGame);
+  </script>
+</body>
+</html>

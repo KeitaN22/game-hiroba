@@ -470,4 +470,12 @@ const GAMES = [
     path: 'games/missile-attack/index.html',
     desc: 'わるものが でてきたら タップして ミサイルを あてよう！15にん たおしたら クリア！',
   },
+  {
+    id: 'mama-sleep',
+    title: 'そうすけの ママに ないしょゲーム',
+    emoji: '🤫',
+    color: '#6B4A8E',
+    path: 'games/mama-sleep/index.html',
+    desc: 'ママが ねてる あいだに ゲームしよう！ママが きたら すぐ やめてね。みつかったら ❤️が へるよ！',
+  },
 ];
