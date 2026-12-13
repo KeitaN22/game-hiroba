@@ -491,7 +491,7 @@ const GAMES = [
     title: 'そうすけの せかいを ボロボロに',
     emoji: '💥',
     color: '#9A7CFF',
-    path: 'games/world-wreck/index.html',
-    desc: 'たてものや き、くるまを タップして ぜんぶ ボロボロに しよう！ちきゅうも かわっていくよ。',
+    path: 'games/world-wreck/index.html?v=2',
+    desc: 'たてものや き、くるまを タップして ぜんぶ ボロボロに しよう！ATMで ためた おかねで 🔨ハンマー(2000)や 🔫じゅう(3000)も かえるよ。',
   },
 ];
