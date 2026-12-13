@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの せかいを ボロボロに</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #8EC5FC 0%, #E0C3FC 100%); background-attachment: fixed; }
+
+  .stage-wrap { position: relative; width: 100%; max-width: 480px; }
+
+  .hud {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; font-size: 1.05rem; font-weight: bold;
+    background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px; margin-bottom: 12px;
+  }
+
+  .globe { text-align: center; font-size: 3.4rem; line-height: 1.1; transition: transform 0.2s ease; }
+  .globe.shake { animation: globeShake 0.25s ease-out; }
+  @keyframes globeShake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px) rotate(-5deg); } 75% { transform: translateX(6px) rotate(5deg); } }
+
+  .bar-wrap { height: 18px; background: rgba(255,255,255,0.6); border-radius: 999px; overflow: hidden; margin: 8px 0 12px; }
+  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #FFB347, #FF5D3B, #8B0000); transition: width 0.15s linear; }
+
+  .world {
+    position: relative; border-radius: 24px; padding: 14px;
+    background: linear-gradient(180deg, #BDE8FF 0%, #BDE8FF 55%, #8FD18F 55%, #8FD18F 100%);
+    box-shadow: 0 8px 0 rgba(0,0,0,0.15), 0 12px 24px rgba(0,0,0,0.2);
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+  }
+  .thing {
+    aspect-ratio: 1; border: none; background: rgba(255,255,255,0.35); border-radius: 14px;
+    font-size: 2.2rem; cursor: pointer; user-select: none; touch-action: manipulation;
+    display: flex; align-items: center; justify-content: center; position: relative;
+  }
+  .thing:active:not(.ruined) { transform: scale(0.92); }
+  .thing.hit { animation: thingHit 0.2s ease-out; }
+  @keyframes thingHit { 0% { transform: scale(1); } 40% { transform: scale(0.8) rotate(-8deg); } 100% { transform: scale(1); } }
+  .thing.ruined { background: rgba(80,60,50,0.35); cursor: default; filter: grayscale(0.5); }
+  .thing .hp { position: absolute; bottom: 2px; right: 5px; font-size: 0.6rem; font-weight: bold; color: #7a1c1c; }
+
+  .overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.78); border-radius: 24px;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box;
+  }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.6; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+  <h1 class="game-title">💥 そうすけの せかいを ボロボロに</h1>
+
+  <div class="hud">
+    <span>💥 ボロボロ <span id="pctDisplay">0</span>%</span>
+    <span>⏱️ <span id="timeDisplay">0.0</span> びょう</span>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="globe" id="globe">🌍</div>
+    <div class="bar-wrap"><div class="bar-fill" id="barFill"></div></div>
+
+    <div style="position:relative;">
+      <div class="world" id="world"></div>
+
+      <div class="overlay" id="startOverlay">
+        <h2>💥 せかいを ボロボロに</h2>
+        <p>
+          たてものや き、くるまを タップして ボロボロに しよう！<br>
+          おおきい ものは なんかいも タップが ひつようだよ。<br>
+          ぜんぶ ボロボロに したら クリア！
+        </p>
+        <button class="big-btn" id="startBtn">▶ スタート</button>
+      </div>
+
+      <div class="overlay hide" id="endOverlay">
+        <h2>🌋 せかいが ボロボロに なった！</h2>
+        <p id="endText"></p>
+        <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=2"></script>
+  <script>
+    const muteBtn = document.getElementById('muteBtn');
+    muteBtn.addEventListener('click', () => {
+      const isMuted = GameAudio.toggleMute();
+      muteBtn.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    // [emoji, hp]
+    const LAYOUT = [
+      ['🏢',3],['🌳',1],['🏠',2],['🚗',1],['🗼',3],
+      ['🏫',3],['🌲',1],['⛪',2],['🚌',1],['🏰',3],
+      ['🌉',2],['🏠',2],['🌳',1],['🚕',1],['🏢',3],
+      ['🎡',2],['🌴',1],['🏭',3],['🚒',1],['🏠',2],
+    ];
+    const RUINS = ['🧱','🪨','💨','🔥'];
+
+    const worldEl = document.getElementById('world');
+    const globeEl = document.getElementById('globe');
+    const barFillEl = document.getElementById('barFill');
+    const pctDisplayEl = document.getElementById('pctDisplay');
+    const timeDisplayEl = document.getElementById('timeDisplay');
+    const startOverlay = document.getElementById('startOverlay');
+    const endOverlay = document.getElementById('endOverlay');
+    const endTextEl = document.getElementById('endText');
+
+    let things = [];
+    let playing = false;
+    let totalHp = 0, leftHp = 0;
+    let startTime = 0, clockTimer = null;
+
+    function build() {
+      worldEl.innerHTML = '';
+      things = LAYOUT.map(([emoji, hp]) => ({ emoji, hp, max: hp, ruined: false, el: null }));
+      totalHp = things.reduce((s, t) => s + t.max, 0);
+      leftHp = totalHp;
+      things.forEach(t => {
+        const b = document.createElement('button');
+        b.className = 'thing';
+        b.innerHTML = `${t.emoji}${t.max > 1 ? `<span class="hp">${t.hp}</span>` : ''}`;
+        b.addEventListener('click', () => hit(t));
+        worldEl.appendChild(b);
+        t.el = b;
+      });
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const pct = Math.round((totalHp - leftHp) / totalHp * 100);
+      pctDisplayEl.textContent = pct;
+      barFillEl.style.width = pct + '%';
+      globeEl.textContent = pct >= 100 ? '🌋' : pct >= 60 ? '🔥' : pct >= 30 ? '🌪️' : '🌍';
+    }
+
+    function hit(t) {
+      if (!playing || t.ruined) return;
+      t.hp--; leftHp--;
+      t.el.classList.remove('hit'); void t.el.offsetWidth; t.el.classList.add('hit');
+      globeEl.classList.remove('shake'); void globeEl.offsetWidth; globeEl.classList.add('shake');
+      GameAudio.playPunchImpact();
+      if (t.hp <= 0) {
+        t.ruined = true;
+        t.el.classList.add('ruined');
+        t.el.textContent = RUINS[Math.floor(Math.random() * RUINS.length)];
+      } else {
+        const hpEl = t.el.querySelector('.hp');
+        if (hpEl) hpEl.textContent = t.hp;
+      }
+      updateProgress();
+      if (leftHp <= 0) win();
+    }
+
+    function win() {
+      playing = false;
+      clearInterval(clockTimer);
+      const elapsed = (performance.now() - startTime) / 1000;
+      GameAudio.stopBGM();
+      GameAudio.playClearFanfare();
+      endTextEl.textContent = `${elapsed.toFixed(1)}びょうで せかいを ぜんぶ ボロボロに したよ！`;
+      endOverlay.classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'world-wreck', score: elapsed, higherIsBetter: false, unit: 'びょう', title: '💥 せかいを ボロボロに ランキング' });
+    }
+
+    function startGame() {
+      playing = true;
+      build();
+      timeDisplayEl.textContent = '0.0';
+      startOverlay.classList.add('hide');
+      endOverlay.classList.add('hide');
+      startTime = performance.now();
+      GameAudio.playBGM();
+      clearInterval(clockTimer);
+      clockTimer = setInterval(() => {
+        if (playing) timeDisplayEl.textContent = ((performance.now() - startTime) / 1000).toFixed(1);
+      }, 100);
+    }
+
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('retryBtn').addEventListener('click', startGame);
+    build();
+  </script>
+</body>
+</html>

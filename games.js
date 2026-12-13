@@ -486,4 +486,12 @@ const GAMES = [
     path: 'games/basketball/index.html?v=2',
     desc: 'うごく せんが みどりの ところで シュート！パスで ひとが いれかわるよ。30びょうで なんかい ゴールできるかな？',
   },
+  {
+    id: 'world-wreck',
+    title: 'そうすけの せかいを ボロボロに',
+    emoji: '💥',
+    color: '#9A7CFF',
+    path: 'games/world-wreck/index.html',
+    desc: 'たてものや き、くるまを タップして ぜんぶ ボロボロに しよう！ちきゅうも かわっていくよ。',
+  },
 ];
