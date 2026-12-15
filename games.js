@@ -510,4 +510,12 @@ const GAMES = [
     path: 'games/game-maker/index.html?v=2',
     desc: 'しゅじんこう・あつめる もの・てき・ばしょを えらんで、じぶんだけの ゲームを つくって あそぼう！「おいとく」で ほぞんも できるよ。',
   },
+  {
+    id: 'sniper-target',
+    title: 'そうすけの スナイパー まとあて',
+    emoji: '🎯',
+    color: '#5e9a52',
+    path: 'games/sniper-target/index.html',
+    desc: 'ひだりクリックで うつ、みぎクリックで のぞく！やじるしキーで うごいて、とおくの まとを あてよう。',
+  },
 ];

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの スナイパー まとあて</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #3d5a3d 0%, #8fb08f 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 560px; }
+
+  .hud {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; font-size: 1.05rem; font-weight: bold;
+    background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px; margin-bottom: 10px;
+  }
+
+  .arena {
+    position: relative; height: 380px; border-radius: 20px; overflow: hidden; cursor: crosshair;
+    background: #bfe3ff; user-select: none; touch-action: none;
+    box-shadow: 0 8px 0 rgba(0,0,0,0.25), 0 12px 24px rgba(0,0,0,0.3);
+  }
+  .zoomer { position: absolute; inset: 0; transition: transform 0.15s ease-out; }
+  .world {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 200%;
+    background:
+      linear-gradient(180deg, #bfe3ff 0%, #bfe3ff 58%, #7fbf6f 58%, #5e9a52 100%);
+  }
+  .hill { position: absolute; bottom: 42%; font-size: 3rem; opacity: 0.9; }
+  .target {
+    position: absolute; transform: translate(-50%, -50%); font-size: 2.2rem; line-height: 1; z-index: 2;
+  }
+  .target.pop { animation: tgtPop 0.3s ease-out forwards; }
+  @keyframes tgtPop { 0% { transform: translate(-50%, -50%) scale(1); } 100% { transform: translate(-50%, -50%) scale(2); opacity: 0; } }
+
+  .cross {
+    position: absolute; width: 36px; height: 36px; border: 2px solid rgba(255,0,0,0.9); border-radius: 50%;
+    transform: translate(-50%, -50%); pointer-events: none; z-index: 20;
+  }
+  .cross::before, .cross::after { content: ''; position: absolute; background: rgba(255,0,0,0.9); }
+  .cross::before { left: 50%; top: -6px; bottom: -6px; width: 2px; transform: translateX(-50%); }
+  .cross::after { top: 50%; left: -6px; right: -6px; height: 2px; transform: translateY(-50%); }
+  .cross.scoped { width: 120px; height: 120px; border-width: 3px; box-shadow: 0 0 0 1200px rgba(0,0,0,0.78); }
+
+  .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 25; }
+  .flash.on { animation: flashOn 0.12s ease-out; }
+  @keyframes flashOn { 0% { opacity: 0.55; } 100% { opacity: 0; } }
+
+  .mini { margin-top: 8px; height: 22px; background: rgba(255,255,255,0.6); border-radius: 999px; position: relative; }
+  .mini-me { position: absolute; top: -2px; font-size: 1.3rem; transform: translateX(-50%); }
+
+  .controls { display: flex; justify-content: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .cbtn {
+    font-size: 1.15rem; font-weight: bold; padding: 14px 20px; border: none; border-radius: 14px; background: #fff; color: #333;
+    box-shadow: 0 5px 0 rgba(0,0,0,0.25); cursor: pointer; user-select: none; touch-action: none;
+  }
+  .cbtn:active, .cbtn.on { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+  .cbtn.on { background: #FFE58A; }
+  .cbtn.fire { background: #FF5D8F; color: #fff; box-shadow: 0 5px 0 #c73f6a; }
+
+  .overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.82); border-radius: 20px;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    color: #fff; text-align: center; z-index: 40; padding: 20px; box-sizing: border-box;
+  }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 0.95rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+  <h1 class="game-title">🎯 そうすけの スナイパー まとあて</h1>
+
+  <div class="hud">
+    <span>🎯 あてた <span id="scoreDisplay">0</span></span>
+    <span>⏱️ のこり <span id="timeDisplay">40</span> びょう</span>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="arena" id="arena">
+      <div class="zoomer" id="zoomer">
+        <div class="world" id="world"></div>
+      </div>
+      <div class="cross" id="cross"></div>
+      <div class="flash" id="flash"></div>
+
+      <div class="overlay" id="startOverlay">
+        <h2>🎯 スナイパー まとあて</h2>
+        <p>
+          🖱️ ひだりクリック：うつ！<br>
+          🖱️ みぎクリック（おしつづける）：のぞく（ズーム）<br>
+          ⬅️➡️ やじるしキー：じぶんが うごく<br>
+          のぞくと ねらいが ぴったりに なるよ。40びょうで いくつ あてられるかな？<br>
+          （タブレットは したの ボタンで あそんでね）
+        </p>
+        <button class="big-btn" id="startBtn">▶ スタート</button>
+      </div>
+
+      <div class="overlay hide" id="endOverlay">
+        <h2>⏰ しゅうりょう！</h2>
+        <p id="endText"></p>
+        <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+      </div>
+    </div>
+
+    <div class="mini"><span class="mini-me" id="miniMe">🧍</span></div>
+
+    <div class="controls">
+      <button class="cbtn" id="leftBtn">⬅️</button>
+      <button class="cbtn" id="scopeBtn">🔍 のぞく</button>
+      <button class="cbtn fire" id="fireBtn">💥 うつ</button>
+      <button class="cbtn" id="rightBtn">➡️</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=2"></script>
+  <script>
+    const muteBtn = document.getElementById('muteBtn');
+    muteBtn.addEventListener('click', () => {
+      const isMuted = GameAudio.toggleMute();
+      muteBtn.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    const GAME_SEC = 40, TICK_MS = 50, MAX_TARGETS = 3, TARGET_LIFE_MS = 4000;
+    const SPREAD_PX = 38;      // のぞかないと ねらいが ぶれる
+    const ZOOM = 2.2;
+
+    const arenaEl = document.getElementById('arena');
+    const zoomerEl = document.getElementById('zoomer');
+    const worldEl = document.getElementById('world');
+    const crossEl = document.getElementById('cross');
+    const flashEl = document.getElementById('flash');
+    const miniMeEl = document.getElementById('miniMe');
+    const scoreEl = document.getElementById('scoreDisplay');
+    const timeEl = document.getElementById('timeDisplay');
+    const scopeBtn = document.getElementById('scopeBtn');
+    const startOverlay = document.getElementById('startOverlay');
+    const endOverlay = document.getElementById('endOverlay');
+    const endTextEl = document.getElementById('endText');
+
+    let playing = false, scoped = false, dir = 0;
+    let camX = 0;                         // px, 0..maxCam
+    let ptr = { x: 0, y: 0, set: false };
+    let score = 0, timeLeft = GAME_SEC;
+    let targets = [], spawnCd = 0, tickTimer = null, clockTimer = null;
+
+    function arenaW() { return arenaEl.clientWidth; }
+    function arenaH() { return arenaEl.clientHeight; }
+    function maxCam() { return arenaW(); }          // world is 2x wide
+
+    // かざり（やま）
+    [10, 55, 100, 150, 185].forEach(x => {
+      const h = document.createElement('span');
+      h.className = 'hill'; h.textContent = x % 2 ? '🌲' : '⛰️';
+      h.style.left = x + '%';
+      worldEl.appendChild(h);
+    });
+
+    function applyCam() {
+      worldEl.style.left = (-camX) + 'px';
+      miniMeEl.style.left = (6 + (camX / Math.max(1, maxCam())) * 88) + '%';
+    }
+
+    function setScope(on) {
+      scoped = on;
+      crossEl.classList.toggle('scoped', on);
+      scopeBtn.classList.toggle('on', on);
+      if (on) {
+        zoomerEl.style.transformOrigin = `${ptr.x}px ${ptr.y}px`;
+        zoomerEl.style.transform = `scale(${ZOOM})`;
+      } else {
+        zoomerEl.style.transform = 'scale(1)';
+      }
+    }
+
+    function placeCross(x, y) {
+      ptr.x = x; ptr.y = y; ptr.set = true;
+      crossEl.style.left = x + 'px';
+      crossEl.style.top = y + 'px';
+      if (scoped) zoomerEl.style.transformOrigin = `${x}px ${y}px`;
+    }
+
+    function posInArena(e) {
+      const r = arenaEl.getBoundingClientRect();
+      return { x: Math.max(0, Math.min(r.width, e.clientX - r.left)), y: Math.max(0, Math.min(r.height, e.clientY - r.top)) };
+    }
+
+    arenaEl.addEventListener('pointermove', (e) => { const p = posInArena(e); placeCross(p.x, p.y); });
+    arenaEl.addEventListener('contextmenu', (e) => e.preventDefault());
+    arenaEl.addEventListener('pointerdown', (e) => {
+      if (!playing) return;
+      const p = posInArena(e);
+      placeCross(p.x, p.y);
+      if (e.button === 2) { setScope(true); }
+      else if (e.button === 0 && e.pointerType === 'mouse') { shoot(); }
+      else if (e.pointerType !== 'mouse') { shoot(); }   // タッチは タップで うつ
+    });
+    window.addEventListener('pointerup', (e) => { if (e.button === 2) setScope(false); });
+
+    function shoot() {
+      if (!playing) return;
+      GameAudio.playGunshot();
+      flashEl.classList.remove('on'); void flashEl.offsetWidth; flashEl.classList.add('on');
+      const sx = ptr.x + (scoped ? 0 : (Math.random() * 2 - 1) * SPREAD_PX);
+      const sy = ptr.y + (scoped ? 0 : (Math.random() * 2 - 1) * SPREAD_PX);
+      const r = arenaEl.getBoundingClientRect();
+      const hitEls = document.elementsFromPoint(r.left + sx, r.top + sy);
+      const t = targets.find(tg => hitEls.includes(tg.el));
+      if (t) hitTarget(t);
+    }
+
+    function hitTarget(t) {
+      targets = targets.filter(x => x !== t);
+      score++; scoreEl.textContent = score;
+      t.el.classList.add('pop');
+      setTimeout(() => t.el.remove(), 300);
+      GameAudio.playClearFanfare();
+    }
+
+    function spawn() {
+      const wPx = arenaW() * 2;
+      const t = { x: 30 + Math.random() * (wPx - 60), y: arenaH() * (0.2 + Math.random() * 0.35), born: performance.now(), el: document.createElement('span') };
+      t.el.className = 'target'; t.el.textContent = '🎯';
+      t.el.style.left = t.x + 'px'; t.el.style.top = t.y + 'px';
+      worldEl.appendChild(t.el);
+      targets.push(t);
+    }
+
+    function tick() {
+      if (!playing) return;
+      if (dir !== 0) { camX = Math.max(0, Math.min(maxCam(), camX + dir * 9)); applyCam(); }
+      if (--spawnCd <= 0 && targets.length < MAX_TARGETS) { spawn(); spawnCd = 14; }
+      const now = performance.now();
+      targets = targets.filter(t => {
+        if (now - t.born > TARGET_LIFE_MS) { t.el.remove(); return false; }
+        return true;
+      });
+    }
+
+    function endGame() {
+      playing = false;
+      clearInterval(tickTimer); clearInterval(clockTimer);
+      setScope(false);
+      GameAudio.stopBGM();
+      GameAudio.playClearFanfare();
+      endTextEl.textContent = `40びょうで ${score}こ あてたよ！`;
+      endOverlay.classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'sniper-target', score, higherIsBetter: true, unit: 'こ', title: '🎯 スナイパー まとあて ランキング' });
+    }
+
+    function startGame() {
+      targets.forEach(t => t.el.remove()); targets = [];
+      score = 0; timeLeft = GAME_SEC; camX = 0; dir = 0; spawnCd = 2;
+      scoreEl.textContent = 0; timeEl.textContent = timeLeft;
+      applyCam();
+      if (!ptr.set) placeCross(arenaW() / 2, arenaH() / 2);
+      startOverlay.classList.add('hide'); endOverlay.classList.add('hide');
+      playing = true;
+      GameAudio.playBGM();
+      clearInterval(tickTimer); clearInterval(clockTimer);
+      tickTimer = setInterval(tick, TICK_MS);
+      clockTimer = setInterval(() => { timeLeft--; timeEl.textContent = timeLeft; if (timeLeft <= 0) endGame(); }, 1000);
+    }
+
+    // やじるしキーで うごく
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') { dir = -1; e.preventDefault(); }
+      if (e.key === 'ArrowRight') { dir = 1; e.preventDefault(); }
+    });
+    window.addEventListener('keyup', (e) => {
+      if ((e.key === 'ArrowLeft' && dir === -1) || (e.key === 'ArrowRight' && dir === 1)) dir = 0;
+    });
+
+    // したの ボタン（タブレット／タッチようにも）
+    function holdBtn(id, d) {
+      const b = document.getElementById(id);
+      b.addEventListener('pointerdown', () => { dir = d; });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => { if (dir === d) dir = 0; }));
+    }
+    holdBtn('leftBtn', -1); holdBtn('rightBtn', 1);
+    scopeBtn.addEventListener('click', () => { if (playing) setScope(!scoped); });
+    document.getElementById('fireBtn').addEventListener('click', () => shoot());
+
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('retryBtn').addEventListener('click', startGame);
+    applyCam();
+  </script>
+</body>
+</html>
