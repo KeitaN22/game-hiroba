@@ -502,4 +502,12 @@ const GAMES = [
     path: 'games/cooking-yummy/index.html',
     desc: 'おにぎり・カレー・オムライスを じゅんばんどおりに つくろう！まちがえないほど おいしく なるよ。',
   },
+  {
+    id: 'game-maker',
+    title: 'そうすけの ゲームを つくる ゲーム',
+    emoji: '🛠️',
+    color: '#A6C1EE',
+    path: 'games/game-maker/index.html',
+    desc: 'しゅじんこう・あつめる もの・てき・ばしょを えらんで、じぶんだけの ゲームを つくって あそぼう！',
+  },
 ];

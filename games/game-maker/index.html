@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの ゲームを つくる ゲーム</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #A6C1EE 0%, #FBC2EB 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 460px; }
+  .panel { background: #fff; border-radius: 24px; padding: 18px; box-shadow: 0 8px 0 rgba(0,0,0,0.15), 0 12px 24px rgba(0,0,0,0.2); }
+  .panel.hide { display: none; }
+
+  .maker-title { text-align: center; font-weight: bold; color: #444; margin-bottom: 8px; }
+  .group { margin-bottom: 12px; }
+  .group-label { font-size: 0.95rem; font-weight: bold; color: #555; margin-bottom: 6px; }
+  .opts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .opt {
+    border: 3px solid transparent; border-radius: 14px; background: #F2F2F2; font-size: 1.8rem; padding: 8px 12px;
+    cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,0.15); touch-action: manipulation;
+  }
+  .opt.sel { background: #FFE58A; border-color: #FF9A56; }
+  .opt .on { display: block; font-size: 0.55rem; font-weight: bold; color: #444; }
+
+  .preview { text-align: center; font-size: 1.6rem; background: #F7F0FF; border-radius: 14px; padding: 8px; margin-bottom: 12px; }
+  .make-btn {
+    display: block; width: 100%; font-size: 1.2rem; font-weight: bold; padding: 16px; border: none; border-radius: 999px;
+    background: #FF5D8F; color: #fff; cursor: pointer; box-shadow: 0 5px 0 #c73f6a;
+  }
+  .make-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #c73f6a; }
+
+  .hud {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; font-size: 1.05rem; font-weight: bold;
+    background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px; margin-bottom: 10px;
+  }
+  .arena { position: relative; height: 380px; border-radius: 20px; overflow: hidden; }
+  .faller { position: absolute; font-size: 2rem; transform: translate(-50%, -50%); }
+  .hero { position: absolute; bottom: 4%; font-size: 2.8rem; transform: translateX(-50%); }
+  .pad { display: flex; justify-content: center; gap: 24px; margin-top: 14px; }
+  .pad-btn {
+    font-size: 1.6rem; font-weight: bold; padding: 16px 38px; border: none; border-radius: 16px; background: #fff; color: #333;
+    box-shadow: 0 5px 0 rgba(0,0,0,0.2); cursor: pointer; user-select: none; touch-action: none;
+  }
+  .pad-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,0.2); }
+
+  .result { text-align: center; }
+  .result h2 { margin: 6px 0; }
+  .result .rbtns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+  .small-btn {
+    border: none; border-radius: 999px; padding: 12px 22px; font-weight: bold; font-size: 1rem; color: #fff; cursor: pointer;
+    background: #4C7BF3; box-shadow: 0 4px 0 #2f56c9;
+  }
+  .small-btn.alt { background: #FF9A56; box-shadow: 0 4px 0 #c96e2e; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+  <h1 class="game-title">🛠️ ゲームを つくる ゲーム</h1>
+
+  <div class="stage-wrap">
+    <!-- 1. つくる -->
+    <div class="panel" id="makerPanel">
+      <div class="maker-title">じぶんの ゲームを つくろう！ すきな ものを えらんでね</div>
+      <div class="group"><div class="group-label">① しゅじんこう</div><div class="opts" id="optHero"></div></div>
+      <div class="group"><div class="group-label">② あつめる もの（とると +1）</div><div class="opts" id="optItem"></div></div>
+      <div class="group"><div class="group-label">③ よける てき（あたると ❤️−1）</div><div class="opts" id="optEnemy"></div></div>
+      <div class="group"><div class="group-label">④ ばしょ</div><div class="opts" id="optStage"></div></div>
+      <div class="group"><div class="group-label">⑤ ゲームの なまえ</div>
+        <input id="nameInput" maxlength="12" value="わくわくゲーム" style="font-size:1rem;padding:8px 12px;border-radius:12px;border:2px solid #ddd;width:100%;box-sizing:border-box;">
+      </div>
+      <div class="preview" id="preview"></div>
+      <button class="make-btn" id="makeBtn">🛠️ ゲームを つくる！</button>
+    </div>
+
+    <!-- 2. あそぶ -->
+    <div class="panel hide" id="playPanel">
+      <div class="hud">
+        <span id="gameName">-</span>
+        <span>❤️ <span id="livesDisplay">3</span></span>
+        <span>⭐ <span id="scoreDisplay">0</span></span>
+        <span>⏱️ <span id="timeDisplay">20</span></span>
+      </div>
+      <div class="arena" id="arena"><span class="hero" id="hero"></span></div>
+      <div class="pad">
+        <button class="pad-btn" id="leftBtn">⬅️</button>
+        <button class="pad-btn" id="rightBtn">➡️</button>
+      </div>
+    </div>
+
+    <!-- 3. けっか -->
+    <div class="panel hide result" id="resultPanel">
+      <h2 id="resultTitle">-</h2>
+      <p id="resultText"></p>
+      <div class="rbtns">
+        <button class="small-btn" id="replayBtn">▶ もういちど あそぶ</button>
+        <button class="small-btn alt" id="remakeBtn">🛠️ つくりなおす</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=2"></script>
+  <script>
+    const muteBtn = document.getElementById('muteBtn');
+    muteBtn.addEventListener('click', () => {
+      const isMuted = GameAudio.toggleMute();
+      muteBtn.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    const HEROES = [['🧒','こども'],['🐱','ねこ'],['🤖','ロボット'],['🦄','ユニコーン']];
+    const ITEMS = [['🍎','りんご'],['⭐','ほし'],['💎','ほうせき'],['🍩','ドーナツ']];
+    const ENEMIES = [['👾','おばけ'],['🪨','いわ'],['💣','ばくだん'],['🐛','むし']];
+    const STAGES = [
+      ['🌳','もり','linear-gradient(180deg,#BDE8FF,#8FD18F)'],
+      ['🌌','うちゅう','linear-gradient(180deg,#0d1b3a,#4a3a8a)'],
+      ['🏖️','うみ','linear-gradient(180deg,#8FE3FF,#FFE9A8)'],
+      ['🏙️','まち','linear-gradient(180deg,#FFD9A0,#9AA7C0)'],
+    ];
+    const GAME_SEC = 20, TICK_MS = 50, START_LIVES = 3;
+
+    const sel = { hero: 0, item: 0, enemy: 0, stage: 0 };
+
+    function makeOpts(elId, list, key, withName) {
+      const wrap = document.getElementById(elId);
+      wrap.innerHTML = '';
+      list.forEach((o, i) => {
+        const b = document.createElement('button');
+        b.className = 'opt' + (sel[key] === i ? ' sel' : '');
+        b.innerHTML = `${o[0]}<span class="on">${o[1]}</span>`;
+        b.addEventListener('click', () => { sel[key] = i; GameAudio.playClickTick(); renderAll(); });
+        wrap.appendChild(b);
+      });
+    }
+    function renderAll() {
+      makeOpts('optHero', HEROES, 'hero');
+      makeOpts('optItem', ITEMS, 'item');
+      makeOpts('optEnemy', ENEMIES, 'enemy');
+      makeOpts('optStage', STAGES, 'stage');
+      document.getElementById('preview').textContent =
+        `${HEROES[sel.hero][0]} が ${ITEMS[sel.item][0]} を あつめて ${ENEMIES[sel.enemy][0]} を よける  ${STAGES[sel.stage][0]}`;
+    }
+
+    const makerPanel = document.getElementById('makerPanel');
+    const playPanel = document.getElementById('playPanel');
+    const resultPanel = document.getElementById('resultPanel');
+    const arenaEl = document.getElementById('arena');
+    const heroEl = document.getElementById('hero');
+    const livesEl = document.getElementById('livesDisplay');
+    const scoreEl = document.getElementById('scoreDisplay');
+    const timeEl = document.getElementById('timeDisplay');
+    const gameNameEl = document.getElementById('gameName');
+
+    let playing = false, heroX = 50, dir = 0, lives, score, timeLeft;
+    let fallers = [], spawnCd = 0, tickTimer = null, clockTimer = null, myName = '';
+
+    function show(panel) {
+      [makerPanel, playPanel, resultPanel].forEach(p => p.classList.add('hide'));
+      panel.classList.remove('hide');
+    }
+
+    function startPlay() {
+      myName = document.getElementById('nameInput').value.trim() || 'わくわくゲーム';
+      gameNameEl.textContent = myName;
+      arenaEl.style.background = STAGES[sel.stage][2];
+      heroEl.textContent = HEROES[sel.hero][0];
+      fallers.forEach(f => f.el.remove()); fallers = [];
+      heroX = 50; dir = 0; lives = START_LIVES; score = 0; timeLeft = GAME_SEC; spawnCd = 6;
+      livesEl.textContent = lives; scoreEl.textContent = 0; timeEl.textContent = timeLeft;
+      heroEl.style.left = heroX + '%';
+      show(playPanel);
+      playing = true;
+      GameAudio.playBGM();
+      clearInterval(tickTimer); clearInterval(clockTimer);
+      tickTimer = setInterval(tick, TICK_MS);
+      clockTimer = setInterval(() => { timeLeft--; timeEl.textContent = timeLeft; if (timeLeft <= 0) end(); }, 1000);
+    }
+
+    function spawn() {
+      const isItem = Math.random() < 0.65;
+      const f = { x: 8 + Math.random() * 84, y: -5, item: isItem, el: document.createElement('span') };
+      f.el.className = 'faller';
+      f.el.textContent = isItem ? ITEMS[sel.item][0] : ENEMIES[sel.enemy][0];
+      f.el.style.left = f.x + '%';
+      arenaEl.appendChild(f.el);
+      fallers.push(f);
+    }
+
+    function tick() {
+      if (!playing) return;
+      heroX = Math.max(6, Math.min(94, heroX + dir * 2.6));
+      heroEl.style.left = heroX + '%';
+      if (--spawnCd <= 0) { spawn(); spawnCd = 9 + Math.floor(Math.random() * 6); }
+      const speed = 1.7 + (GAME_SEC - timeLeft) * 0.05;
+      fallers = fallers.filter(f => {
+        f.y += speed;
+        f.el.style.top = f.y + '%';
+        if (f.y > 80 && f.y < 96 && Math.abs(f.x - heroX) < 9) {
+          f.el.remove();
+          if (f.item) { score++; scoreEl.textContent = score; GameAudio.playClickTick(); }
+          else { lives--; livesEl.textContent = lives; GameAudio.playFailBuzz(); if (lives <= 0) { end(); } }
+          return false;
+        }
+        if (f.y > 108) { f.el.remove(); return false; }
+        return true;
+      });
+    }
+
+    function end() {
+      if (!playing) return;
+      playing = false;
+      clearInterval(tickTimer); clearInterval(clockTimer);
+      GameAudio.stopBGM();
+      const survived = lives > 0;
+      document.getElementById('resultTitle').textContent = survived ? '🎉 ゲームクリア！' : '😵 ゲームオーバー';
+      document.getElementById('resultText').textContent = `「${myName}」で ${score}こ あつめたよ！`;
+      show(resultPanel);
+      if (survived) GameAudio.playClearFanfare();
+      Leaderboard.showRankFlow({ gameId: 'game-maker', score, higherIsBetter: true, unit: 'こ', title: '🛠️ ゲームを つくる ゲーム ランキング' });
+    }
+
+    function hold(btn, d) {
+      btn.addEventListener('pointerdown', () => { dir = d; });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, () => { if (dir === d) dir = 0; }));
+    }
+    hold(document.getElementById('leftBtn'), -1);
+    hold(document.getElementById('rightBtn'), 1);
+    window.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') dir = -1; if (e.key === 'ArrowRight') dir = 1; });
+    window.addEventListener('keyup', (e) => { if ((e.key === 'ArrowLeft' && dir === -1) || (e.key === 'ArrowRight' && dir === 1)) dir = 0; });
+
+    document.getElementById('makeBtn').addEventListener('click', () => { GameAudio.playClearFanfare(); startPlay(); });
+    document.getElementById('replayBtn').addEventListener('click', startPlay);
+    document.getElementById('remakeBtn').addEventListener('click', () => { show(makerPanel); });
+
+    renderAll();
+  </script>
+</body>
+</html>
