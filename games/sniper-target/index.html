@@ -7,12 +7,16 @@
 <link rel="stylesheet" href="../../style.css">
 <style>
   body { background: linear-gradient(135deg, #3d5a3d 0%, #8fb08f 100%); background-attachment: fixed; }
-  .stage-wrap { position: relative; width: 100%; max-width: 560px; }
+  .stage-wrap { position: relative; width: 100%; max-width: 760px; }
 
   .hud {
     display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; font-size: 1.05rem; font-weight: bold;
     background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px; margin-bottom: 10px;
   }
+  .msg { text-align: center; font-weight: bold; min-height: 24px; margin-bottom: 6px; color: #fff; text-shadow: 1px 1px 0 #000; }
+
+  .row { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+  .arena-col { flex: 1 1 420px; min-width: 0; }
 
   .arena {
     position: relative; height: 380px; border-radius: 20px; overflow: hidden; cursor: crosshair;
@@ -22,15 +26,20 @@
   .zoomer { position: absolute; inset: 0; transition: transform 0.15s ease-out; }
   .world {
     position: absolute; top: 0; bottom: 0; left: 0; width: 200%;
-    background:
-      linear-gradient(180deg, #bfe3ff 0%, #bfe3ff 58%, #7fbf6f 58%, #5e9a52 100%);
+    background: linear-gradient(180deg, #bfe3ff 0%, #bfe3ff 45%, #c9c9c9 45%, #b0b0b0 100%);
   }
-  .hill { position: absolute; bottom: 42%; font-size: 3rem; opacity: 0.9; }
-  .target {
-    position: absolute; transform: translate(-50%, -50%); font-size: 2.2rem; line-height: 1; z-index: 2;
-  }
-  .target.pop { animation: tgtPop 0.3s ease-out forwards; }
-  @keyframes tgtPop { 0% { transform: translate(-50%, -50%) scale(1); } 100% { transform: translate(-50%, -50%) scale(2); opacity: 0; } }
+  .deco { position: absolute; font-size: 3rem; opacity: 0.9; top: 18%; }
+
+  .person { position: absolute; width: 34px; height: 66px; transform: translate(-50%, -100%); animation: walkBob 0.4s ease-in-out infinite alternate; }
+  @keyframes walkBob { from { margin-top: 0; } to { margin-top: -4px; } }
+  .figure { position: relative; width: 100%; height: 100%; }
+  .figure .head { position: absolute; left: 50%; top: 0; width: 20px; height: 20px; transform: translateX(-50%); border-radius: 50%; background: #FFD7A8; border: 2px solid #8a5a2b; box-sizing: border-box; }
+  .figure .body { position: absolute; left: 50%; top: 20px; width: 28px; height: 28px; transform: translateX(-50%); border-radius: 8px 8px 4px 4px; border: 2px solid rgba(0,0,0,0.35); box-sizing: border-box; }
+  .figure .legs { position: absolute; left: 50%; top: 48px; width: 20px; height: 18px; transform: translateX(-50%); background: linear-gradient(90deg, #444 0 44%, transparent 44% 56%, #444 56% 100%); border-radius: 0 0 4px 4px; }
+  .person.surprised .head::after { content: '😲'; position: absolute; left: -2px; top: -24px; font-size: 1.2rem; }
+
+  .splat { position: absolute; width: 46px; height: 46px; border-radius: 50%; transform: translate(-50%, -50%); opacity: 0.85; animation: splatFade 0.7s ease-out forwards; pointer-events: none; }
+  @keyframes splatFade { 0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.4); opacity: 0; } }
 
   .cross {
     position: absolute; width: 36px; height: 36px; border: 2px solid rgba(255,0,0,0.9); border-radius: 50%;
@@ -44,6 +53,17 @@
   .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 25; }
   .flash.on { animation: flashOn 0.12s ease-out; }
   @keyframes flashOn { 0% { opacity: 0.55; } 100% { opacity: 0; } }
+
+  .paper-col { flex: 0 0 150px; }
+  .paper {
+    background: #FFF9D6; border: 2px solid #d9c97a; border-radius: 6px; padding: 12px 10px; text-align: center;
+    box-shadow: 4px 6px 0 rgba(0,0,0,0.25); transform: rotate(2deg); color: #444;
+  }
+  .paper-title { font-weight: bold; font-size: 0.95rem; border-bottom: 2px dashed #d9c97a; padding-bottom: 6px; margin-bottom: 10px; }
+  .paper .person { position: relative; margin: 0 auto; transform: none; animation: none; left: auto; top: auto; }
+  .paper-text { font-weight: bold; font-size: 0.95rem; margin-top: 10px; }
+  .paper-sub { font-size: 0.7rem; margin-top: 6px; color: #777; }
+  @media (max-width: 640px) { .paper-col { flex: 1 1 100%; } .paper { transform: none; } }
 
   .mini { margin-top: 8px; height: 22px; background: rgba(255,255,255,0.6); border-radius: 999px; position: relative; }
   .mini-me { position: absolute; top: -2px; font-size: 1.3rem; transform: translateX(-50%); }
@@ -76,35 +96,46 @@
     <span>🎯 あてた <span id="scoreDisplay">0</span></span>
     <span>⏱️ のこり <span id="timeDisplay">40</span> びょう</span>
   </div>
+  <div class="msg" id="msg">&nbsp;</div>
 
   <div class="stage-wrap">
-    <div class="arena" id="arena">
-      <div class="zoomer" id="zoomer">
-        <div class="world" id="world"></div>
-      </div>
-      <div class="cross" id="cross"></div>
-      <div class="flash" id="flash"></div>
+    <div class="row">
+      <div class="arena-col">
+        <div class="arena" id="arena">
+          <div class="zoomer" id="zoomer"><div class="world" id="world"></div></div>
+          <div class="cross" id="cross"></div>
+          <div class="flash" id="flash"></div>
 
-      <div class="overlay" id="startOverlay">
-        <h2>🎯 スナイパー まとあて</h2>
-        <p>
-          🖱️ ひだりクリック：うつ！<br>
-          🖱️ みぎクリック（おしつづける）：のぞく（ズーム）<br>
-          ⬅️➡️ やじるしキー：じぶんが うごく<br>
-          のぞくと ねらいが ぴったりに なるよ。40びょうで いくつ あてられるかな？<br>
-          （タブレットは したの ボタンで あそんでね）
-        </p>
-        <button class="big-btn" id="startBtn">▶ スタート</button>
+          <div class="overlay" id="startOverlay">
+            <h2>🎯 スナイパー まとあて</h2>
+            <p>
+              よこの かみに かいてある「ターゲット」を さがして、ペイントだまで うとう！<br>
+              🖱️ ひだりクリック：うつ！　🖱️ みぎクリック（おしつづける）：のぞく<br>
+              ⬅️➡️ やじるしキー：じぶんが うごく<br>
+              ちがう ひとに あてると −1てん。のぞくと ぴったり あたるよ。<br>
+              （タブレットは したの ボタンで あそんでね）
+            </p>
+            <button class="big-btn" id="startBtn">▶ スタート</button>
+          </div>
+
+          <div class="overlay hide" id="endOverlay">
+            <h2>⏰ しゅうりょう！</h2>
+            <p id="endText"></p>
+            <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+          </div>
+        </div>
+        <div class="mini"><span class="mini-me" id="miniMe">🧍</span></div>
       </div>
 
-      <div class="overlay hide" id="endOverlay">
-        <h2>⏰ しゅうりょう！</h2>
-        <p id="endText"></p>
-        <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+      <div class="paper-col">
+        <div class="paper">
+          <div class="paper-title">📝 ターゲット</div>
+          <div id="paperFigure"></div>
+          <div class="paper-text" id="paperText">-</div>
+          <div class="paper-sub">この ふくの ひとを さがしてね</div>
+        </div>
       </div>
     </div>
-
-    <div class="mini"><span class="mini-me" id="miniMe">🧍</span></div>
 
     <div class="controls">
       <button class="cbtn" id="leftBtn">⬅️</button>
@@ -123,9 +154,12 @@
       muteBtn.textContent = isMuted ? '🔇' : '🔊';
     });
 
-    const GAME_SEC = 40, TICK_MS = 50, MAX_TARGETS = 3, TARGET_LIFE_MS = 4000;
-    const SPREAD_PX = 38;      // のぞかないと ねらいが ぶれる
-    const ZOOM = 2.2;
+    const COLORS = [
+      ['オレンジ', '#FF8C1A'], ['あか', '#E53935'], ['あお', '#1E88E5'], ['みどり', '#43A047'],
+      ['きいろ', '#FDD835'], ['むらさき', '#8E24AA'], ['ピンク', '#F48FB1'],
+    ];
+    const GAME_SEC = 40, TICK_MS = 50, PEOPLE_COUNT = 6;
+    const SPREAD_PX = 38, ZOOM = 2.2;
 
     const arenaEl = document.getElementById('arena');
     const zoomerEl = document.getElementById('zoomer');
@@ -135,53 +169,53 @@
     const miniMeEl = document.getElementById('miniMe');
     const scoreEl = document.getElementById('scoreDisplay');
     const timeEl = document.getElementById('timeDisplay');
+    const msgEl = document.getElementById('msg');
     const scopeBtn = document.getElementById('scopeBtn');
+    const paperFigureEl = document.getElementById('paperFigure');
+    const paperTextEl = document.getElementById('paperText');
     const startOverlay = document.getElementById('startOverlay');
     const endOverlay = document.getElementById('endOverlay');
     const endTextEl = document.getElementById('endText');
 
-    let playing = false, scoped = false, dir = 0;
-    let camX = 0;                         // px, 0..maxCam
+    let playing = false, scoped = false, dir = 0, camX = 0;
     let ptr = { x: 0, y: 0, set: false };
     let score = 0, timeLeft = GAME_SEC;
-    let targets = [], spawnCd = 0, tickTimer = null, clockTimer = null;
+    let people = [], targetColorIdx = 0, tickTimer = null, clockTimer = null;
 
-    function arenaW() { return arenaEl.clientWidth; }
-    function arenaH() { return arenaEl.clientHeight; }
-    function maxCam() { return arenaW(); }          // world is 2x wide
+    const arenaW = () => arenaEl.clientWidth;
+    const arenaH = () => arenaEl.clientHeight;
+    const maxCam = () => arenaW();
 
-    // かざり（やま）
-    [10, 55, 100, 150, 185].forEach(x => {
-      const h = document.createElement('span');
-      h.className = 'hill'; h.textContent = x % 2 ? '🌲' : '⛰️';
-      h.style.left = x + '%';
-      worldEl.appendChild(h);
+    function makeFigure(color) {
+      const p = document.createElement('div');
+      p.className = 'person';
+      p.innerHTML = `<div class="figure"><div class="head"></div><div class="body" style="background:${color}"></div><div class="legs"></div></div>`;
+      return p;
+    }
+
+    [8, 40, 75, 120, 160, 190].forEach((x, i) => {
+      const d = document.createElement('span');
+      d.className = 'deco'; d.textContent = ['🏢', '🏬', '🌳', '🏠', '🏢', '🌳'][i];
+      d.style.left = x + '%';
+      worldEl.appendChild(d);
     });
 
     function applyCam() {
       worldEl.style.left = (-camX) + 'px';
       miniMeEl.style.left = (6 + (camX / Math.max(1, maxCam())) * 88) + '%';
     }
-
     function setScope(on) {
       scoped = on;
       crossEl.classList.toggle('scoped', on);
       scopeBtn.classList.toggle('on', on);
-      if (on) {
-        zoomerEl.style.transformOrigin = `${ptr.x}px ${ptr.y}px`;
-        zoomerEl.style.transform = `scale(${ZOOM})`;
-      } else {
-        zoomerEl.style.transform = 'scale(1)';
-      }
+      if (on) { zoomerEl.style.transformOrigin = `${ptr.x}px ${ptr.y}px`; zoomerEl.style.transform = `scale(${ZOOM})`; }
+      else zoomerEl.style.transform = 'scale(1)';
     }
-
     function placeCross(x, y) {
       ptr.x = x; ptr.y = y; ptr.set = true;
-      crossEl.style.left = x + 'px';
-      crossEl.style.top = y + 'px';
+      crossEl.style.left = x + 'px'; crossEl.style.top = y + 'px';
       if (scoped) zoomerEl.style.transformOrigin = `${x}px ${y}px`;
     }
-
     function posInArena(e) {
       const r = arenaEl.getBoundingClientRect();
       return { x: Math.max(0, Math.min(r.width, e.clientX - r.left)), y: Math.max(0, Math.min(r.height, e.clientY - r.top)) };
@@ -191,13 +225,36 @@
     arenaEl.addEventListener('contextmenu', (e) => e.preventDefault());
     arenaEl.addEventListener('pointerdown', (e) => {
       if (!playing) return;
-      const p = posInArena(e);
-      placeCross(p.x, p.y);
-      if (e.button === 2) { setScope(true); }
-      else if (e.button === 0 && e.pointerType === 'mouse') { shoot(); }
-      else if (e.pointerType !== 'mouse') { shoot(); }   // タッチは タップで うつ
+      const p = posInArena(e); placeCross(p.x, p.y);
+      if (e.button === 2) setScope(true);
+      else if (e.button === 0 || e.pointerType !== 'mouse') shoot();
     });
     window.addEventListener('pointerup', (e) => { if (e.button === 2) setScope(false); });
+
+    function say(text) { msgEl.textContent = text; }
+
+    function pickTarget() {
+      // いま いる ひとの なかから ターゲットを きめる
+      const p = people[Math.floor(Math.random() * people.length)];
+      targetColorIdx = p.colorIdx;
+      const [name, color] = COLORS[targetColorIdx];
+      paperFigureEl.innerHTML = '';
+      paperFigureEl.appendChild(makeFigure(color));
+      paperTextEl.textContent = `${name}いろの ふくの ひと`;
+    }
+
+    function addPerson(usedIdx) {
+      const free = COLORS.map((_, i) => i).filter(i => !usedIdx.includes(i));
+      const colorIdx = free[Math.floor(Math.random() * free.length)];
+      const el = makeFigure(COLORS[colorIdx][1]);
+      const x = 40 + Math.random() * (arenaW() * 2 - 80);
+      const y = arenaH() * (0.62 + Math.random() * 0.3);
+      const pr = { colorIdx, x, y, dir: Math.random() < 0.5 ? -1 : 1, speed: 0.8 + Math.random() * 1.4, el };
+      el.style.left = x + 'px'; el.style.top = y + 'px';
+      worldEl.appendChild(el);
+      people.push(pr);
+      return pr;
+    }
 
     function shoot() {
       if (!playing) return;
@@ -206,36 +263,49 @@
       const sx = ptr.x + (scoped ? 0 : (Math.random() * 2 - 1) * SPREAD_PX);
       const sy = ptr.y + (scoped ? 0 : (Math.random() * 2 - 1) * SPREAD_PX);
       const r = arenaEl.getBoundingClientRect();
-      const hitEls = document.elementsFromPoint(r.left + sx, r.top + sy);
-      const t = targets.find(tg => hitEls.includes(tg.el));
-      if (t) hitTarget(t);
+      const els = document.elementsFromPoint(r.left + sx, r.top + sy);
+      const hit = people.find(p => els.includes(p.el) || p.el.contains(els[0]));
+      if (!hit) return;
+      onHitPerson(hit);
     }
 
-    function hitTarget(t) {
-      targets = targets.filter(x => x !== t);
-      score++; scoreEl.textContent = score;
-      t.el.classList.add('pop');
-      setTimeout(() => t.el.remove(), 300);
-      GameAudio.playClearFanfare();
-    }
+    function onHitPerson(p) {
+      const splat = document.createElement('div');
+      splat.className = 'splat';
+      splat.style.background = '#fff';
+      splat.style.border = `10px solid ${COLORS[targetColorIdx][1]}`;
+      splat.style.left = p.x + 'px'; splat.style.top = (p.y - 33) + 'px';
+      worldEl.appendChild(splat);
+      setTimeout(() => splat.remove(), 700);
+      p.el.classList.add('surprised');
 
-    function spawn() {
-      const wPx = arenaW() * 2;
-      const t = { x: 30 + Math.random() * (wPx - 60), y: arenaH() * (0.2 + Math.random() * 0.35), born: performance.now(), el: document.createElement('span') };
-      t.el.className = 'target'; t.el.textContent = '🎯';
-      t.el.style.left = t.x + 'px'; t.el.style.top = t.y + 'px';
-      worldEl.appendChild(t.el);
-      targets.push(t);
+      if (p.colorIdx === targetColorIdx) {
+        score++; scoreEl.textContent = score;
+        say('⭕ ターゲットに あたった！ +1');
+        GameAudio.playClearFanfare();
+      } else {
+        score = Math.max(0, score - 1); scoreEl.textContent = score;
+        say('❌ ちがう ひとだよ！ −1');
+        GameAudio.playFailBuzz();
+      }
+      // あたった ひとは いなくなって、あたらしい ひとが でてくる
+      people = people.filter(x => x !== p);
+      setTimeout(() => p.el.remove(), 350);
+      addPerson(people.map(x => x.colorIdx));
+      if (!people.some(x => x.colorIdx === targetColorIdx)) pickTarget();
+      else if (p.colorIdx === targetColorIdx) pickTarget();
     }
 
     function tick() {
       if (!playing) return;
       if (dir !== 0) { camX = Math.max(0, Math.min(maxCam(), camX + dir * 9)); applyCam(); }
-      if (--spawnCd <= 0 && targets.length < MAX_TARGETS) { spawn(); spawnCd = 14; }
-      const now = performance.now();
-      targets = targets.filter(t => {
-        if (now - t.born > TARGET_LIFE_MS) { t.el.remove(); return false; }
-        return true;
+      const W = arenaW() * 2;
+      people.forEach(p => {
+        p.x += p.dir * p.speed;
+        if (p.x < 30) { p.x = 30; p.dir = 1; }
+        if (p.x > W - 30) { p.x = W - 30; p.dir = -1; }
+        p.el.style.left = p.x + 'px';
+        p.el.firstChild.style.transform = `scaleX(${p.dir})`;
       });
     }
 
@@ -243,18 +313,20 @@
       playing = false;
       clearInterval(tickTimer); clearInterval(clockTimer);
       setScope(false);
-      GameAudio.stopBGM();
-      GameAudio.playClearFanfare();
-      endTextEl.textContent = `40びょうで ${score}こ あてたよ！`;
+      GameAudio.stopBGM(); GameAudio.playClearFanfare();
+      endTextEl.textContent = `40びょうで ${score}てん！`;
       endOverlay.classList.remove('hide');
-      Leaderboard.showRankFlow({ gameId: 'sniper-target', score, higherIsBetter: true, unit: 'こ', title: '🎯 スナイパー まとあて ランキング' });
+      Leaderboard.showRankFlow({ gameId: 'sniper-target', score, higherIsBetter: true, unit: 'てん', title: '🎯 スナイパー まとあて ランキング' });
     }
 
     function startGame() {
-      targets.forEach(t => t.el.remove()); targets = [];
-      score = 0; timeLeft = GAME_SEC; camX = 0; dir = 0; spawnCd = 2;
+      people.forEach(p => p.el.remove()); people = [];
+      score = 0; timeLeft = GAME_SEC; camX = 0; dir = 0;
       scoreEl.textContent = 0; timeEl.textContent = timeLeft;
+      say('ターゲットを さがして うとう！');
       applyCam();
+      for (let i = 0; i < PEOPLE_COUNT; i++) addPerson(people.map(x => x.colorIdx));
+      pickTarget();
       if (!ptr.set) placeCross(arenaW() / 2, arenaH() / 2);
       startOverlay.classList.add('hide'); endOverlay.classList.add('hide');
       playing = true;
@@ -264,7 +336,6 @@
       clockTimer = setInterval(() => { timeLeft--; timeEl.textContent = timeLeft; if (timeLeft <= 0) endGame(); }, 1000);
     }
 
-    // やじるしキーで うごく
     window.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowLeft') { dir = -1; e.preventDefault(); }
       if (e.key === 'ArrowRight') { dir = 1; e.preventDefault(); }
@@ -272,8 +343,6 @@
     window.addEventListener('keyup', (e) => {
       if ((e.key === 'ArrowLeft' && dir === -1) || (e.key === 'ArrowRight' && dir === 1)) dir = 0;
     });
-
-    // したの ボタン（タブレット／タッチようにも）
     function holdBtn(id, d) {
       const b = document.getElementById(id);
       b.addEventListener('pointerdown', () => { dir = d; });
@@ -282,7 +351,6 @@
     holdBtn('leftBtn', -1); holdBtn('rightBtn', 1);
     scopeBtn.addEventListener('click', () => { if (playing) setScope(!scoped); });
     document.getElementById('fireBtn').addEventListener('click', () => shoot());
-
     document.getElementById('startBtn').addEventListener('click', startGame);
     document.getElementById('retryBtn').addEventListener('click', startGame);
     applyCam();
