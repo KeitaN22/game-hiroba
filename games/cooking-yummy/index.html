@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの おいしいごはん</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #FFE0B2 0%, #FFAB91 100%); background-attachment: fixed; }
+
+  .stage-wrap { position: relative; width: 100%; max-width: 460px; }
+
+  .hud {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; font-size: 1.05rem; font-weight: bold;
+    background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px; margin-bottom: 12px;
+  }
+
+  .kitchen {
+    position: relative; min-height: 440px; border-radius: 24px; padding: 18px; box-sizing: border-box;
+    background: #fff8ef; box-shadow: 0 8px 0 rgba(0,0,0,0.15), 0 12px 24px rgba(0,0,0,0.2);
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+
+  .plate {
+    width: 100%; min-height: 90px; border-radius: 18px; background: #fff; border: 4px dashed #E8C9A0;
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px;
+    font-size: 2.2rem; padding: 6px; box-sizing: border-box;
+  }
+  .plate.done { font-size: 4.5rem; border-style: solid; border-color: #FFB74D; }
+  .plate.pop { animation: platePop 0.35s ease-out; }
+  @keyframes platePop { 0% { transform: scale(1); } 40% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+  .prompt { font-size: 1.15rem; font-weight: bold; color: #5a3a1a; text-align: center; min-height: 28px; }
+  .msg { font-size: 0.95rem; font-weight: bold; min-height: 22px; text-align: center; color: #4CAF50; }
+  .msg.bad { color: #E05353; }
+
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+  .choice-btn {
+    display: flex; flex-direction: column; align-items: center; gap: 2px; border: none; border-radius: 16px;
+    background: #FFF3C4; color: #333; padding: 12px 6px; cursor: pointer; font-weight: bold;
+    box-shadow: 0 5px 0 rgba(0,0,0,0.18); touch-action: manipulation;
+  }
+  .choice-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,0.18); }
+  .choice-btn .ce { font-size: 2.2rem; }
+  .choice-btn .cn { font-size: 0.8rem; }
+  .choice-btn.shake { animation: shakeBtn 0.3s ease-out; }
+  @keyframes shakeBtn { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+  .tap-area { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+  .tap-bar { width: 80%; height: 14px; background: #eee; border-radius: 999px; overflow: hidden; }
+  .tap-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #FFB74D, #FF7043); transition: width 0.1s linear; }
+  .tap-btn {
+    font-size: 1.4rem; font-weight: bold; padding: 20px 50px; border: none; border-radius: 999px;
+    background: #FF7043; color: #fff; cursor: pointer; box-shadow: 0 6px 0 #c2492a; touch-action: manipulation;
+  }
+  .tap-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #c2492a; }
+
+  .menu-btns { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 4px; width: 80%; }
+  .menu-btn {
+    border: none; border-radius: 16px; background: #fff; color: #333; font-size: 1.1rem; font-weight: bold;
+    padding: 14px; cursor: pointer; box-shadow: 0 5px 0 rgba(0,0,0,0.3);
+  }
+  .menu-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,0.3); }
+
+  .overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.8); border-radius: 24px;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box;
+  }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.6; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+  <h1 class="game-title">🍳 そうすけの おいしい ごはん</h1>
+
+  <div class="hud">
+    <span id="recipeLabel">りょうりを えらぼう</span>
+    <span>😢 まちがい <span id="mistakeDisplay">0</span></span>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="kitchen" id="kitchen">
+      <div class="plate" id="plate">🍽️</div>
+      <div class="prompt" id="prompt">&nbsp;</div>
+      <div class="msg" id="msg">&nbsp;</div>
+      <div class="choices" id="choices"></div>
+      <div class="tap-area" id="tapArea" style="display:none;">
+        <div class="tap-bar"><div class="tap-fill" id="tapFill"></div></div>
+        <button class="tap-btn" id="tapBtn">🤲</button>
+      </div>
+
+      <div class="overlay" id="menuOverlay">
+        <h2>🍳 なにを つくる？</h2>
+        <p>じゅんばんに ただしい ざいりょうや どうぐを えらんで、おいしい ごはんを つくろう！</p>
+        <div class="menu-btns" id="menuBtns"></div>
+      </div>
+
+      <div class="overlay hide" id="endOverlay">
+        <h2 id="endTitle">-</h2>
+        <p id="endText"></p>
+        <button class="big-btn" id="againBtn">🍳 ほかの りょうりも つくる</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=2"></script>
+  <script>
+    const muteBtn = document.getElementById('muteBtn');
+    muteBtn.addEventListener('click', () => {
+      const isMuted = GameAudio.toggleMute();
+      muteBtn.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    // step: choose  { p, ch:[[emoji,name],...], a:正解の index, add:おさらに のる emoji }
+    //       tap     { p, tapLabel, taps, add }
+    const RECIPES = [
+      { id: 'onigiri', name: 'おにぎり', emoji: '🍙', steps: [
+        { p: 'まず ごはんを よういしよう', ch: [['🍚','ごはん'],['🍞','パン'],['🥗','サラダ'],['🍰','ケーキ']], a: 0, add: '🍚' },
+        { p: 'てで ぎゅっと にぎろう！', tapLabel: '🤲 にぎる', taps: 6, add: '🍙' },
+        { p: 'まくのは どれ？', ch: [['🌿','のり'],['🧻','ティッシュ'],['📄','かみ'],['🧦','くつした']], a: 0, add: '🌿' },
+      ]},
+      { id: 'curry', name: 'カレー', emoji: '🍛', steps: [
+        { p: 'やさいを きる どうぐは？', ch: [['🔪','ほうちょう'],['🥄','スプーン'],['🖍️','クレヨン'],['🧹','ほうき']], a: 0, add: '🔪' },
+        { p: 'とんとん きろう！', tapLabel: '🔪 きる', taps: 6, add: '🥕' },
+        { p: 'なべに いれる ざいりょうは？', ch: [['🥕','にんじん'],['🍫','チョコ'],['🧸','ぬいぐるみ'],['🍬','あめ']], a: 0, add: '🥔' },
+        { p: 'ぐつぐつ にるのに ひつようなのは？', ch: [['🔥','ひ'],['❄️','こおり'],['💧','みず'],['🌬️','かぜ']], a: 0, add: '🔥' },
+        { p: 'くるくる まぜよう！', tapLabel: '🥄 まぜる', taps: 8, add: '🍲' },
+        { p: 'さいごに いれる ものは？', ch: [['🟫','カレールー'],['🍭','キャンディ'],['🧂','ぜんぶ しお'],['🎈','ふうせん']], a: 0, add: '🟫' },
+      ]},
+      { id: 'omurice', name: 'オムライス', emoji: '🍳', steps: [
+        { p: 'たまごを わろう！ ざいりょうは？', ch: [['🥚','たまご'],['⚽','ボール'],['🍎','りんご'],['🪨','いし']], a: 0, add: '🥚' },
+        { p: 'コンコン わろう！', tapLabel: '🥚 わる', taps: 3, add: '🍳' },
+        { p: 'ごはんに まぜる あかい ソースは？', ch: [['🍅','ケチャップ'],['💧','みず'],['🍯','はちみつ'],['🥛','ぎゅうにゅう']], a: 0, add: '🍅' },
+        { p: 'ふわふわに やこう！', tapLabel: '🔥 やく', taps: 7, add: '🔥' },
+        { p: 'たべる どうぐは？', ch: [['🥄','スプーン'],['🔨','ハンマー'],['✂️','はさみ'],['🖌️','ふで']], a: 0, add: '🥄' },
+      ]},
+    ];
+
+    const kitchenEl = document.getElementById('kitchen');
+    const plateEl = document.getElementById('plate');
+    const promptEl = document.getElementById('prompt');
+    const msgEl = document.getElementById('msg');
+    const choicesEl = document.getElementById('choices');
+    const tapAreaEl = document.getElementById('tapArea');
+    const tapFillEl = document.getElementById('tapFill');
+    const tapBtn = document.getElementById('tapBtn');
+    const menuOverlay = document.getElementById('menuOverlay');
+    const menuBtnsEl = document.getElementById('menuBtns');
+    const endOverlay = document.getElementById('endOverlay');
+    const endTitleEl = document.getElementById('endTitle');
+    const endTextEl = document.getElementById('endText');
+    const recipeLabelEl = document.getElementById('recipeLabel');
+    const mistakeDisplayEl = document.getElementById('mistakeDisplay');
+
+    let recipe = null, stepIdx = 0, mistakes = 0, tapCount = 0, onPlate = [];
+
+    function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+    function setMsg(text, bad) { msgEl.textContent = text || ' '; msgEl.className = 'msg' + (bad ? ' bad' : ''); }
+
+    function renderMenu() {
+      menuBtnsEl.innerHTML = '';
+      RECIPES.forEach(r => {
+        const b = document.createElement('button');
+        b.className = 'menu-btn';
+        b.textContent = `${r.emoji} ${r.name}`;
+        b.addEventListener('click', () => startRecipe(r));
+        menuBtnsEl.appendChild(b);
+      });
+    }
+
+    function renderPlate(done) {
+      plateEl.className = 'plate' + (done ? ' done' : '');
+      plateEl.textContent = done ? recipe.emoji : (onPlate.join(' ') || '🍽️');
+      plateEl.classList.remove('pop'); void plateEl.offsetWidth; plateEl.classList.add('pop');
+    }
+
+    function startRecipe(r) {
+      recipe = r; stepIdx = 0; mistakes = 0; onPlate = [];
+      mistakeDisplayEl.textContent = '0';
+      recipeLabelEl.textContent = `${r.emoji} ${r.name}`;
+      menuOverlay.classList.add('hide');
+      endOverlay.classList.add('hide');
+      plateEl.className = 'plate'; plateEl.textContent = '🍽️';
+      GameAudio.playClickTick();
+      showStep();
+    }
+
+    function showStep() {
+      const s = recipe.steps[stepIdx];
+      promptEl.textContent = `(${stepIdx + 1}/${recipe.steps.length}) ${s.p}`;
+      setMsg('');
+      choicesEl.innerHTML = '';
+      if (s.ch) {
+        tapAreaEl.style.display = 'none';
+        const order = shuffle(s.ch.map((c, i) => ({ c, i })));
+        order.forEach(({ c, i }) => {
+          const b = document.createElement('button');
+          b.className = 'choice-btn';
+          b.innerHTML = `<span class="ce">${c[0]}</span><span class="cn">${c[1]}</span>`;
+          b.addEventListener('click', () => choose(i === s.a, b));
+          choicesEl.appendChild(b);
+        });
+      } else {
+        tapCount = 0;
+        tapFillEl.style.width = '0%';
+        tapBtn.textContent = s.tapLabel;
+        tapAreaEl.style.display = 'flex';
+      }
+    }
+
+    function choose(correct, btn) {
+      const s = recipe.steps[stepIdx];
+      if (correct) {
+        GameAudio.playClearFanfare();
+        onPlate.push(s.add); renderPlate(false);
+        setMsg('⭕ せいかい！');
+        nextStep();
+      } else {
+        mistakes++;
+        mistakeDisplayEl.textContent = mistakes;
+        btn.classList.remove('shake'); void btn.offsetWidth; btn.classList.add('shake');
+        setMsg('❌ ちがうよ！ もういちど えらんでね', true);
+        GameAudio.playFailBuzz();
+      }
+    }
+
+    function tapStep() {
+      const s = recipe && recipe.steps[stepIdx];
+      if (!s || !s.taps || endOverlay && !endOverlay.classList.contains('hide')) return;
+      tapCount++;
+      tapFillEl.style.width = Math.min(100, tapCount / s.taps * 100) + '%';
+      GameAudio.playClickTick();
+      if (tapCount >= s.taps) {
+        GameAudio.playClearFanfare();
+        onPlate.push(s.add); renderPlate(false);
+        setMsg('⭕ じょうずに できた！');
+        nextStep();
+      }
+    }
+    tapBtn.addEventListener('click', tapStep);
+
+    function nextStep() {
+      stepIdx++;
+      if (stepIdx >= recipe.steps.length) { setTimeout(finish, 500); return; }
+      setTimeout(showStep, 500);
+    }
+
+    function finish() {
+      const yummy = Math.max(10, 100 - mistakes * 20);
+      const stars = '⭐'.repeat(Math.max(1, Math.round(yummy / 20)));
+      renderPlate(true);
+      GameAudio.playClearFanfare();
+      choicesEl.innerHTML = ''; tapAreaEl.style.display = 'none'; promptEl.textContent = 'できあがり！';
+      endTitleEl.textContent = `🎉 ${recipe.name}の できあがり！`;
+      endTextEl.textContent = `おいしさ ${yummy}てん ${stars}　まちがい ${mistakes}かい`;
+      endOverlay.classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'cooking-' + recipe.id, score: yummy, higherIsBetter: true, unit: 'てん', title: `🍳 ${recipe.name} おいしさ ランキング` });
+    }
+
+    document.getElementById('againBtn').addEventListener('click', () => {
+      endOverlay.classList.add('hide');
+      menuOverlay.classList.remove('hide');
+      recipeLabelEl.textContent = 'りょうりを えらぼう';
+    });
+
+    renderMenu();
+  </script>
+</body>
+</html>

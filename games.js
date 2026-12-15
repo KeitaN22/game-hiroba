@@ -494,4 +494,12 @@ const GAMES = [
     path: 'games/world-wreck/index.html?v=2',
     desc: 'たてものや き、くるまを タップして ぜんぶ ボロボロに しよう！ATMで ためた おかねで 🔨ハンマー(2000)や 🔫じゅう(3000)も かえるよ。',
   },
+  {
+    id: 'cooking-yummy',
+    title: 'そうすけの おいしい ごはん',
+    emoji: '🍳',
+    color: '#FFAB91',
+    path: 'games/cooking-yummy/index.html',
+    desc: 'おにぎり・カレー・オムライスを じゅんばんどおりに つくろう！まちがえないほど おいしく なるよ。',
+  },
 ];
