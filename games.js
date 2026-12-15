@@ -507,7 +507,7 @@ const GAMES = [
     title: 'そうすけの ゲームを つくる ゲーム',
     emoji: '🛠️',
     color: '#A6C1EE',
-    path: 'games/game-maker/index.html',
-    desc: 'しゅじんこう・あつめる もの・てき・ばしょを えらんで、じぶんだけの ゲームを つくって あそぼう！',
+    path: 'games/game-maker/index.html?v=2',
+    desc: 'しゅじんこう・あつめる もの・てき・ばしょを えらんで、じぶんだけの ゲームを つくって あそぼう！「おいとく」で ほぞんも できるよ。',
   },
 ];

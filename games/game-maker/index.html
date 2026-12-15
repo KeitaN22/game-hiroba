@@ -51,6 +51,18 @@
     background: #4C7BF3; box-shadow: 0 4px 0 #2f56c9;
   }
   .small-btn.alt { background: #FF9A56; box-shadow: 0 4px 0 #c96e2e; }
+  .small-btn.keep { background: #4CAF50; box-shadow: 0 4px 0 #2e7d32; }
+  .keep-msg { min-height: 22px; margin-top: 8px; font-weight: bold; color: #4CAF50; font-size: 0.95rem; }
+
+  .saved-wrap { margin-top: 16px; background: rgba(255,255,255,0.92); border-radius: 20px; padding: 14px; }
+  .saved-wrap.hide { display: none; }
+  .saved-title { font-weight: bold; color: #444; margin-bottom: 8px; text-align: center; }
+  .saved-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .saved-play {
+    flex: 1; text-align: left; border: none; border-radius: 14px; background: #F2F2F2; padding: 10px 12px;
+    font-size: 0.95rem; font-weight: bold; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,0.15);
+  }
+  .saved-del { border: none; border-radius: 999px; background: #ddd; color: #555; width: 34px; height: 34px; cursor: pointer; font-weight: bold; }
 </style>
 </head>
 <body class="game-body">
@@ -95,7 +107,15 @@
       <div class="rbtns">
         <button class="small-btn" id="replayBtn">▶ もういちど あそぶ</button>
         <button class="small-btn alt" id="remakeBtn">🛠️ つくりなおす</button>
+        <button class="small-btn keep" id="keepBtn">📌 これ おいとく</button>
       </div>
+      <div class="keep-msg" id="keepMsg">&nbsp;</div>
+    </div>
+
+    <!-- のこした ゲーム（しろい がめんの した） -->
+    <div class="saved-wrap" id="savedWrap">
+      <div class="saved-title">📌 おいてある ゲーム</div>
+      <div id="savedList"></div>
     </div>
   </div>
 
@@ -214,6 +234,7 @@
       const survived = lives > 0;
       document.getElementById('resultTitle').textContent = survived ? '🎉 ゲームクリア！' : '😵 ゲームオーバー';
       document.getElementById('resultText').textContent = `「${myName}」で ${score}こ あつめたよ！`;
+      document.getElementById('keepMsg').textContent = ' ';
       show(resultPanel);
       if (survived) GameAudio.playClearFanfare();
       Leaderboard.showRankFlow({ gameId: 'game-maker', score, higherIsBetter: true, unit: 'こ', title: '🛠️ ゲームを つくる ゲーム ランキング' });
@@ -232,7 +253,63 @@
     document.getElementById('replayBtn').addEventListener('click', startPlay);
     document.getElementById('remakeBtn').addEventListener('click', () => { show(makerPanel); });
 
+    // ---- これ おいとく: つくった ゲームを ほぞんして、あとで また あそべる ----
+    const SAVED_KEY = 'soutaGameMakerSaved';
+    const MAX_SAVED = 10;
+    const savedWrapEl = document.getElementById('savedWrap');
+    const savedListEl = document.getElementById('savedList');
+    const keepMsgEl = document.getElementById('keepMsg');
+
+    function loadSaved() {
+      try { const a = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+      catch (e) { return []; }
+    }
+    function storeSaved(list) { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); }
+
+    function renderSaved() {
+      const list = loadSaved();
+      savedWrapEl.classList.toggle('hide', list.length === 0);
+      savedListEl.innerHTML = '';
+      list.forEach((g, idx) => {
+        const row = document.createElement('div');
+        row.className = 'saved-row';
+        const play = document.createElement('button');
+        play.className = 'saved-play';
+        play.textContent = `▶ ${g.name}　${HEROES[g.hero][0]}${ITEMS[g.item][0]}${ENEMIES[g.enemy][0]}${STAGES[g.stage][0]}`;
+        play.addEventListener('click', () => {
+          sel.hero = g.hero; sel.item = g.item; sel.enemy = g.enemy; sel.stage = g.stage;
+          document.getElementById('nameInput').value = g.name;
+          renderAll();
+          GameAudio.playClearFanfare();
+          startPlay();
+        });
+        const del = document.createElement('button');
+        del.className = 'saved-del';
+        del.textContent = '✖';
+        del.setAttribute('aria-label', 'けす');
+        del.addEventListener('click', () => {
+          const cur = loadSaved(); cur.splice(idx, 1); storeSaved(cur); renderSaved();
+        });
+        row.appendChild(play); row.appendChild(del);
+        savedListEl.appendChild(row);
+      });
+    }
+
+    document.getElementById('keepBtn').addEventListener('click', () => {
+      const game = { name: myName, hero: sel.hero, item: sel.item, enemy: sel.enemy, stage: sel.stage };
+      const list = loadSaved();
+      const dup = list.some(g => g.name === game.name && g.hero === game.hero && g.item === game.item && g.enemy === game.enemy && g.stage === game.stage);
+      if (dup) { keepMsgEl.textContent = 'もう おいてあるよ！'; GameAudio.playClickTick(); return; }
+      if (list.length >= MAX_SAVED) { keepMsgEl.textContent = `${MAX_SAVED}こ いっぱいだよ。✖で けしてね`; GameAudio.playFailBuzz(); return; }
+      list.push(game);
+      storeSaved(list);
+      keepMsgEl.textContent = '📌 おいといたよ！ したに でたよ';
+      GameAudio.playClearFanfare();
+      renderSaved();
+    });
+
     renderAll();
+    renderSaved();
   </script>
 </body>
 </html>
