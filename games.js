@@ -515,7 +515,7 @@ const GAMES = [
     title: 'そうすけの スナイパー まとあて',
     emoji: '🎯',
     color: '#5e9a52',
-    path: 'games/sniper-target/index.html?v=2',
+    path: 'games/sniper-target/index.html?v=3',
     desc: 'あるいている ひとの なかから、かみに かいてある ターゲットを さがして ペイントだまで うとう！みぎクリックで のぞけるよ。',
   },
 ];

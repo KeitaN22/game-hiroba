@@ -63,6 +63,9 @@
   .paper .person { position: relative; margin: 0 auto; transform: none; animation: none; left: auto; top: auto; }
   .paper-text { font-weight: bold; font-size: 0.95rem; margin-top: 10px; }
   .paper-sub { font-size: 0.7rem; margin-top: 6px; color: #777; }
+  .flee-msg { color: #E53935; font-weight: bold; font-size: 1.05rem; text-align: center; margin-top: 12px; min-height: 26px; text-shadow: 1px 1px 0 #fff; }
+  .flee-msg.show { animation: fleePop 0.3s ease-out; }
+  @keyframes fleePop { 0% { transform: scale(0.6); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
   @media (max-width: 640px) { .paper-col { flex: 1 1 100%; } .paper { transform: none; } }
 
   .mini { margin-top: 8px; height: 22px; background: rgba(255,255,255,0.6); border-radius: 999px; position: relative; }
@@ -134,6 +137,7 @@
           <div class="paper-text" id="paperText">-</div>
           <div class="paper-sub">この ふくの ひとを さがしてね</div>
         </div>
+        <div class="flee-msg" id="fleeMsg">&nbsp;</div>
       </div>
     </div>
 
@@ -265,8 +269,23 @@
       const r = arenaEl.getBoundingClientRect();
       const els = document.elementsFromPoint(r.left + sx, r.top + sy);
       const hit = people.find(p => els.includes(p.el) || p.el.contains(els[0]));
-      if (!hit) return;
+      if (!hit) { scareEveryone(camX + sx); return; }
       onHitPerson(hit);
+    }
+
+    // ゆかや なにも ない ところに うつと、みんな にげちゃう
+    const fleeMsgEl = document.getElementById('fleeMsg');
+    let fleeMsgTimer = null;
+    function scareEveryone(shotWorldX) {
+      const now = performance.now();
+      people.forEach(p => {
+        p.fleeUntil = now + 2200;
+        p.fleeDir = p.x >= shotWorldX ? 1 : -1;
+      });
+      fleeMsgEl.textContent = 'にげちゃった！';
+      fleeMsgEl.classList.remove('show'); void fleeMsgEl.offsetWidth; fleeMsgEl.classList.add('show');
+      clearTimeout(fleeMsgTimer);
+      fleeMsgTimer = setTimeout(() => { fleeMsgEl.textContent = ' '; }, 2600);
     }
 
     function onHitPerson(p) {
@@ -300,8 +319,11 @@
       if (!playing) return;
       if (dir !== 0) { camX = Math.max(0, Math.min(maxCam(), camX + dir * 9)); applyCam(); }
       const W = arenaW() * 2;
+      const nowT = performance.now();
       people.forEach(p => {
-        p.x += p.dir * p.speed;
+        const fleeing = p.fleeUntil && nowT < p.fleeUntil;
+        if (fleeing) p.dir = p.fleeDir;
+        p.x += p.dir * p.speed * (fleeing ? 3.5 : 1);
         if (p.x < 30) { p.x = 30; p.dir = 1; }
         if (p.x > W - 30) { p.x = W - 30; p.dir = -1; }
         p.el.style.left = p.x + 'px';
