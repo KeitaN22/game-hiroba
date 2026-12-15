@@ -54,6 +54,20 @@
   .flash.on { animation: flashOn 0.12s ease-out; }
   @keyframes flashOn { 0% { opacity: 0.55; } 100% { opacity: 0; } }
 
+  .headshot {
+    position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) scale(0.5); z-index: 30;
+    font-size: 2.6rem; font-weight: 900; color: #FF2D2D; white-space: nowrap; pointer-events: none; opacity: 0;
+    text-shadow: 3px 3px 0 #fff, -3px -3px 0 #fff, 3px -3px 0 #fff, -3px 3px 0 #fff, 0 6px 12px rgba(0,0,0,0.4);
+  }
+  .headshot.show { animation: headshotPop 1.3s ease-out forwards; }
+  @keyframes headshotPop {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+    18% { opacity: 1; transform: translate(-50%, -50%) scale(1.25); }
+    35% { transform: translate(-50%, -50%) scale(1); }
+    80% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.05); }
+  }
+
   .paper-col { flex: 0 0 150px; }
   .paper {
     background: #FFF9D6; border: 2px solid #d9c97a; border-radius: 6px; padding: 12px 10px; text-align: center;
@@ -108,6 +122,7 @@
           <div class="zoomer" id="zoomer"><div class="world" id="world"></div></div>
           <div class="cross" id="cross"></div>
           <div class="flash" id="flash"></div>
+          <div class="headshot" id="headshot">🎯 ヘッドショット！</div>
 
           <div class="overlay" id="startOverlay">
             <h2>🎯 スナイパー まとあて</h2>
@@ -270,7 +285,15 @@
       const els = document.elementsFromPoint(r.left + sx, r.top + sy);
       const hit = people.find(p => els.includes(p.el) || p.el.contains(els[0]));
       if (!hit) { scareEveryone(camX + sx); return; }
-      onHitPerson(hit);
+      // あたまの うえの ぶぶん（うえから 35%）に あたったら ヘッドショット
+      const pr = hit.el.getBoundingClientRect();
+      const isHead = (r.top + sy) <= pr.top + pr.height * 0.35;
+      onHitPerson(hit, isHead);
+    }
+
+    const headshotEl = document.getElementById('headshot');
+    function showHeadshot() {
+      headshotEl.classList.remove('show'); void headshotEl.offsetWidth; headshotEl.classList.add('show');
     }
 
     // ゆかや なにも ない ところに うつと、みんな にげちゃう
@@ -288,7 +311,8 @@
       fleeMsgTimer = setTimeout(() => { fleeMsgEl.textContent = ' '; }, 2600);
     }
 
-    function onHitPerson(p) {
+    function onHitPerson(p, isHead) {
+      if (isHead) showHeadshot();
       const splat = document.createElement('div');
       splat.className = 'splat';
       splat.style.background = '#fff';
