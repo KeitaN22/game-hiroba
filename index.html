@@ -18,8 +18,33 @@
       <span class="money-badge">💰 <span id="moneyCount">0</span></span>
       <button class="atm-badge" id="atmBtn">🏧 ATM</button>
       <button class="favorite-badge" id="favoriteBtn">⭐ おきにいり</button>
+      <button class="favorite-badge advent-badge" id="adventBtn">🎄 アドベントカレンダー</button>
     </p>
   </div>
+
+  <div class="advent-overlay" id="adventOverlay">
+    <div class="advent-box">
+      <h2>🎄 アドベントカレンダー 🎅</h2>
+      <p>きょうまでの まどを あけて、プレゼントを もらおう！</p>
+      <div class="advent-grid" id="adventGrid"></div>
+      <div class="advent-result" id="adventResult">&nbsp;</div>
+      <button class="advent-close" id="adventClose">✖ とじる</button>
+    </div>
+  </div>
+  <style>
+    .advent-badge.off { filter: grayscale(1); opacity: 0.6; }
+    .advent-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; }
+    .advent-overlay.show { display: flex; }
+    .advent-box { width: 100%; max-width: 440px; max-height: 100%; overflow-y: auto; background: linear-gradient(180deg, #0b5d34, #07402a); border: 6px solid #d32f2f; border-radius: 24px; padding: 14px; box-sizing: border-box; color: #fff; text-align: center; }
+    .advent-box h2 { margin: 4px 0; font-size: 1.4rem; }
+    .advent-box p { margin: 4px 0 10px; }
+    .advent-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .advent-door { aspect-ratio: 1; border: none; border-radius: 12px; font-size: 1.3rem; font-weight: bold; cursor: pointer; background: #d32f2f; color: #fff; box-shadow: 0 4px 0 #8e1b1b; padding: 0; }
+    .advent-door.opened { background: #fff8e1; color: #333; box-shadow: none; cursor: default; }
+    .advent-door.wait { background: #546e5f; box-shadow: none; opacity: 0.7; }
+    .advent-result { min-height: 32px; margin: 10px 0; font-size: 1.2rem; font-weight: bold; color: #ffeb3b; }
+    .advent-close { font-size: 1rem; font-weight: bold; padding: 10px 24px; border: none; border-radius: 999px; background: #fff; color: #07402a; cursor: pointer; }
+  </style>
 
   <div class="unlock-toast" id="unlockToast"></div>
 
@@ -172,6 +197,74 @@
     }
 
     renderGrid();
+
+    // 🎄 アドベントカレンダー（12がつだけ あそべる）
+    // [マーク, しゅるい, かず]  money = おかね / snack = おかし
+    const ADVENT_GIFTS = [
+      ['💰','money',50], ['🍬','snack',3], ['🍭','snack',5], ['💰','money',80], ['🍫','snack',5],
+      ['💰','money',100], ['🍪','snack',5], ['🍩','snack',6], ['💰','money',100], ['🍬','snack',8],
+      ['💰','money',120], ['🍮','snack',8], ['🍭','snack',8], ['💰','money',150], ['🍫','snack',10],
+      ['💰','money',150], ['🍪','snack',10], ['🍦','snack',10], ['💰','money',200], ['🍩','snack',12],
+      ['💰','money',200], ['🍬','snack',15], ['💰','money',250], ['🍰','snack',20], ['🎁','money',500],
+    ];
+    const adventBtn = document.getElementById('adventBtn');
+    const adventOverlay = document.getElementById('adventOverlay');
+    const adventGrid = document.getElementById('adventGrid');
+    const adventResult = document.getElementById('adventResult');
+
+    const isAdventSeason = () => new Date().getMonth() === 11;
+    const adventKey = () => 'soutaAdvent_' + new Date().getFullYear();
+    function getOpenedDays() {
+      try { return new Set(JSON.parse(localStorage.getItem(adventKey()) || '[]')); }
+      catch (e) { return new Set(); }
+    }
+    function renderAdvent() {
+      const today = new Date().getDate();
+      const opened = getOpenedDays();
+      adventGrid.innerHTML = '';
+      ADVENT_GIFTS.forEach(([mark], i) => {
+        const day = i + 1;
+        const door = document.createElement('button');
+        door.className = 'advent-door' + (opened.has(day) ? ' opened' : day > today ? ' wait' : '');
+        door.textContent = opened.has(day) ? mark : day;
+        door.addEventListener('click', () => openDoor(day));
+        adventGrid.appendChild(door);
+      });
+    }
+    function openDoor(day) {
+      if (!isAdventSeason()) return;
+      const opened = getOpenedDays();
+      if (opened.has(day)) return;
+      if (day > new Date().getDate()) {
+        adventResult.textContent = `⏳ ${day}にちに なったら あけられるよ`;
+        return;
+      }
+      opened.add(day);
+      localStorage.setItem(adventKey(), JSON.stringify([...opened]));
+      const [mark, kind, amount] = ADVENT_GIFTS[day - 1];
+      if (kind === 'money') {
+        handleMoneyChange(bumpMoneyCount(amount));
+        adventResult.textContent = `${mark} おかね ${amount} もらったよ！`;
+      } else {
+        const next = getSnackCount() + amount;
+        localStorage.setItem(SNACK_KEY, String(next));
+        snackCountEl.textContent = next;
+        adventResult.textContent = `${mark} おかし ${amount}こ もらったよ！`;
+      }
+      renderAdvent();
+    }
+
+    adventBtn.classList.toggle('off', !isAdventSeason());
+    adventBtn.addEventListener('click', () => {
+      if (!isAdventSeason()) {
+        showToast('🎄 クリスマスの ときじゃ ないから、もう できないよ。また 12がつにね！');
+        return;
+      }
+      adventResult.innerHTML = '&nbsp;';
+      renderAdvent();
+      adventOverlay.classList.add('show');
+    });
+    document.getElementById('adventClose').addEventListener('click', () => adventOverlay.classList.remove('show'));
   </script>
 </body>
 </html>
