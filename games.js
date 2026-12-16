@@ -518,4 +518,12 @@ const GAMES = [
     path: 'games/sniper-target/index.html?v=4',
     desc: 'あるいている ひとの なかから、かみに かいてある ターゲットを さがして ペイントだまで うとう！みぎクリックで のぞけるよ。',
   },
+  {
+    id: 'pika-memory',
+    title: 'そうすけの ピカピカ おぼえて',
+    emoji: '✨',
+    color: '#6B4A8E',
+    path: 'games/pika-memory/index.html',
+    desc: 'どうぶつが ひかる じゅんばんを おぼえて、おなじ じゅんばんで タップ！どこまで おぼえられるかな？',
+  },
 ];
