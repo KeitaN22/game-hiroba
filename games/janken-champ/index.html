@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの じゃんけんチャンピオン</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #FFE29F 0%, #FFA99F 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 460px; }
+  .hud { display: flex; justify-content: center; gap: 18px; font-size: 1.1rem; font-weight: bold; background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px; margin-bottom: 10px; }
+  .arena { background: rgba(255,255,255,0.85); border-radius: 24px; padding: 16px; text-align: center; box-shadow: 0 8px 0 rgba(0,0,0,0.15); }
+  .foe-name { font-size: 1.1rem; font-weight: bold; color: #7a3b00; }
+  .hands { display: flex; justify-content: space-around; align-items: center; margin: 10px 0; }
+  .hand { font-size: 4.5rem; width: 110px; height: 110px; display: flex; align-items: center; justify-content: center; background: #fff; border-radius: 50%; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+  .hand.shake { animation: shake 0.3s ease-in-out infinite; }
+  @keyframes shake { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+  .vs { font-size: 1.4rem; font-weight: bold; color: #E53935; }
+  .result { min-height: 40px; font-size: 1.6rem; font-weight: bold; margin: 8px 0; }
+  .result.win { color: #2e9e44; } .result.lose { color: #E53935; } .result.draw { color: #888; }
+  .choices { display: flex; justify-content: center; gap: 14px; margin-top: 6px; }
+  .choice { font-size: 3rem; width: 90px; height: 90px; border: none; border-radius: 50%; background: #FF9A56; box-shadow: 0 6px 0 #c96e2e; cursor: pointer; touch-action: manipulation; }
+  .choice:active { transform: translateY(4px); box-shadow: 0 2px 0 #c96e2e; }
+  .choice:disabled { opacity: 0.5; }
+  .keyhint { font-size: 0.85rem; color: #555; margin-top: 8px; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.8); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud">
+      <span>🏆 れんしょう: <span id="streak">0</span></span>
+      <span>⭐ さいこう: <span id="best">0</span></span>
+    </div>
+    <div class="arena">
+      <div class="foe-name" id="foeName">🐻 くまさん</div>
+      <div class="hands">
+        <div class="hand" id="foeHand">❓</div>
+        <div class="vs">VS</div>
+        <div class="hand" id="myHand">❓</div>
+      </div>
+      <div class="result" id="result">&nbsp;</div>
+      <div class="choices">
+        <button class="choice" data-h="0">✊</button>
+        <button class="choice" data-h="1">✌️</button>
+        <button class="choice" data-h="2">🖐️</button>
+      </div>
+      <div class="keyhint">キーボード：1 ぐー　2 ちょき　3 ぱー</div>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>✊✌️🖐️ じゃんけんチャンピオン</h2>
+      <p>
+        どうぶつたちと じゃんけんしよう！<br>
+        かつと れんしょうが ふえるよ。あいこは もういちど。<br>
+        まけたら おしまい。なんれんしょう できるかな？
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <h2>😢 まけちゃった…</h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=2"></script>
+  <script>
+    const muteBtn = document.getElementById('muteBtn');
+    muteBtn.addEventListener('click', () => { muteBtn.textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+
+    const HANDS = ['✊', '✌️', '🖐️'];
+    const FOES = ['🐻 くまさん', '🐱 ねこさん', '🐶 いぬさん', '🐰 うさぎさん', '🐼 ぱんださん', '🦊 きつねさん', '🐯 とらさん', '🦁 らいおんさん', '🐲 ドラゴン'];
+    const $ = (id) => document.getElementById(id);
+    const foeHand = $('foeHand'), myHand = $('myHand'), resultEl = $('result');
+    const choiceBtns = document.querySelectorAll('.choice');
+    let streak = 0, best = Number(localStorage.getItem('soutaJankenBest') || 0), busy = true, timer = null;
+    $('best').textContent = best;
+
+    function setFoe() { $('foeName').textContent = FOES[Math.min(Math.floor(streak / 2), FOES.length - 1)]; }
+    function lock(v) { busy = v; choiceBtns.forEach(b => b.disabled = v); }
+
+    function play(h) {
+      if (busy) return;
+      lock(true);
+      GameAudio.playClickTick();
+      myHand.textContent = '✊'; foeHand.textContent = '✊';
+      resultEl.className = 'result'; resultEl.textContent = 'じゃん…けん…';
+      myHand.classList.add('shake'); foeHand.classList.add('shake');
+      timer = setTimeout(() => {
+        myHand.classList.remove('shake'); foeHand.classList.remove('shake');
+        const f = Math.floor(Math.random() * 3);
+        myHand.textContent = HANDS[h]; foeHand.textContent = HANDS[f];
+        // ぐー(0) > ちょき(1) > ぱー(2) > ぐー(0)
+        if (h === f) {
+          resultEl.className = 'result draw'; resultEl.textContent = '🤝 あいこ！';
+          setTimeout(() => lock(false), 500);
+        } else if ((f - h + 3) % 3 === 1) {
+          streak++; $('streak').textContent = streak;
+          resultEl.className = 'result win'; resultEl.textContent = '🎉 かち！';
+          GameAudio.playClearFanfare();
+          if (streak > best) { best = streak; $('best').textContent = best; localStorage.setItem('soutaJankenBest', best); }
+          setTimeout(() => { setFoe(); myHand.textContent = '❓'; foeHand.textContent = '❓'; resultEl.className = 'result'; resultEl.innerHTML = '&nbsp;'; lock(false); }, 900);
+        } else {
+          resultEl.className = 'result lose'; resultEl.textContent = '😢 まけ…';
+          GameAudio.playFailBuzz();
+          setTimeout(end, 900);
+        }
+      }, 900);
+    }
+
+    function end() {
+      $('endText').textContent = `${streak}れんしょう！`;
+      $('endOverlay').classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'janken-champ', score: streak, higherIsBetter: true, unit: 'れんしょう', title: '✊ じゃんけんチャンピオン ランキング' });
+    }
+
+    function start() {
+      clearTimeout(timer);
+      streak = 0; $('streak').textContent = '0';
+      setFoe();
+      myHand.classList.remove('shake'); foeHand.classList.remove('shake');
+      myHand.textContent = '❓'; foeHand.textContent = '❓';
+      resultEl.className = 'result'; resultEl.innerHTML = '&nbsp;';
+      $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
+      lock(false);
+    }
+
+    choiceBtns.forEach(b => b.addEventListener('click', () => play(Number(b.dataset.h))));
+    window.addEventListener('keydown', (e) => { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (i >= 0) play(i); });
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
+    lock(true);
+  </script>
+</body>
+</html>

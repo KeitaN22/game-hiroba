@@ -550,4 +550,12 @@ const GAMES = [
     path: 'games/sakana-tsuri/index.html',
     desc: 'ウキが ピクッと しずんだ しゅんかんに ひこう！おおきな さかなや たからばこを つって、ポイントを ためよう。',
   },
+  {
+    id: 'janken-champ',
+    title: 'そうすけの じゃんけんチャンピオン',
+    emoji: '✌️',
+    color: '#ff8a65',
+    path: 'games/janken-champ/index.html',
+    desc: 'どうぶつたちと じゃんけんしょうぶ！まけるまで なんれんしょう できるかな？',
+  },
 ];
