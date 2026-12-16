@@ -534,4 +534,12 @@ const GAMES = [
     path: 'games/piano-play/index.html?v=5',
     desc: 'T=ド Y=レ U=ミ I=ファ O=ソ P=ラ！ピアノ・ギター・バイオリンなど 11の がっきと、シンバル・たいこなど 5つの うちもので えんそうしよう！',
   },
+  {
+    id: 'suika-wari',
+    title: 'そうすけの すいかわり',
+    emoji: '🍉',
+    color: '#FF8A80',
+    path: 'games/suika-wari/index.html',
+    desc: 'めかくしで すいかを さがそう！ともだちの ヒントを きいて うごいて、🔨で たたいて わろう。',
+  },
 ];

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの すいかわり</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #87CEEB 0%, #FFF3B0 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 440px; }
+
+  .hud {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; font-size: 1.05rem; font-weight: bold;
+    background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px; margin-bottom: 10px;
+  }
+  .friends { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  .friend { font-size: 2.4rem; }
+  .bubble {
+    background: #fff; border: 3px solid #333; border-radius: 18px; padding: 8px 16px; font-weight: bold; font-size: 1.1rem;
+    min-width: 170px; text-align: center; color: #333; box-shadow: 0 4px 0 rgba(0,0,0,0.2);
+  }
+  .bubble.near { background: #FFE58A; }
+  .bubble.bingo { background: #A6E8A0; }
+
+  .field {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; padding: 8px; border-radius: 20px;
+    background: #8fd18f; box-shadow: 0 8px 0 rgba(0,0,0,0.2), 0 12px 24px rgba(0,0,0,0.2);
+  }
+  .cell {
+    aspect-ratio: 1; border-radius: 8px; background: rgba(255,255,255,0.25); display: flex; align-items: center; justify-content: center;
+    font-size: 1.7rem; position: relative;
+  }
+  .cell.me { background: rgba(255,255,255,0.55); }
+  .cell.miss::after { content: '✖'; position: absolute; font-size: 1rem; color: #E53935; opacity: 0.7; }
+  .cell.melon { background: #ffe0e0; }
+
+  .controls { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 12px; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(2, 56px); gap: 6px; }
+  .dbtn {
+    border: none; border-radius: 12px; background: #fff; font-size: 1.4rem; cursor: pointer; user-select: none;
+    box-shadow: 0 5px 0 rgba(0,0,0,0.2); touch-action: manipulation;
+  }
+  .dbtn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,0.2); }
+  .hit-btn {
+    font-size: 1.3rem; font-weight: bold; padding: 14px 40px; border: none; border-radius: 999px; background: #FF5D8F; color: #fff;
+    box-shadow: 0 6px 0 #c73f6a; cursor: pointer; touch-action: manipulation;
+  }
+  .hit-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #c73f6a; }
+  .hit-btn:disabled { opacity: 0.5; }
+
+  .overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.8); border-radius: 20px;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box;
+  }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+  <h1 class="game-title">🍉 そうすけの すいかわり</h1>
+
+  <div class="hud">
+    <span>🍉 <span id="roundDisplay">1</span>/3</span>
+    <span>⏱️ <span id="timeDisplay">0.0</span> びょう</span>
+    <span>💥 からぶり <span id="missDisplay">0</span></span>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="friends"><span class="friend">👧</span><div class="bubble" id="bubble">…</div><span class="friend">👦</span></div>
+    <div class="field" id="field"></div>
+
+    <div class="controls">
+      <div class="dpad">
+        <span></span><button class="dbtn" id="upBtn">⬆️</button><span></span>
+        <button class="dbtn" id="leftBtn">⬅️</button><button class="dbtn" id="downBtn">⬇️</button><button class="dbtn" id="rightBtn">➡️</button>
+      </div>
+      <button class="hit-btn" id="hitBtn" disabled>🔨 たたく！</button>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🍉 すいかわり</h2>
+      <p>
+        めかくしを して すいかを さがそう！ 🙈<br>
+        ともだちの こえを ヒントに、⬅️➡️⬆️⬇️ （やじるしキーでも OK）で うごいて、<br>
+        すいかの ばしょで「🔨 たたく！」（スペースキー）を おしてね。<br>
+        からぶりは 3びょうの ペナルティ。ぜんぶで 3こ わろう！
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+
+    <div class="overlay hide" id="endOverlay">
+      <h2>🎉 ぜんぶ われた！</h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=2"></script>
+  <script>
+    const muteBtn = document.getElementById('muteBtn');
+    muteBtn.addEventListener('click', () => {
+      const isMuted = GameAudio.toggleMute();
+      muteBtn.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    const N = 7, ROUNDS = 3, PENALTY = 3;
+    const fieldEl = document.getElementById('field');
+    const bubbleEl = document.getElementById('bubble');
+    const hitBtn = document.getElementById('hitBtn');
+    const roundEl = document.getElementById('roundDisplay');
+    const timeEl = document.getElementById('timeDisplay');
+    const missEl = document.getElementById('missDisplay');
+    const startOverlay = document.getElementById('startOverlay');
+    const endOverlay = document.getElementById('endOverlay');
+    const endTextEl = document.getElementById('endText');
+
+    const cells = [];
+    for (let i = 0; i < N * N; i++) { const c = document.createElement('div'); c.className = 'cell'; fieldEl.appendChild(c); cells.push(c); }
+
+    let playing = false, locked = false, round = 1, misses = 0, startTime = 0, clockTimer = null;
+    let me = { x: 3, y: 3 }, melon = { x: 0, y: 0 };
+
+    const idx = (p) => p.y * N + p.x;
+    function render() {
+      cells.forEach(c => { c.classList.remove('me'); if (!c.classList.contains('miss')) c.textContent = ''; });
+      cells[idx(me)].classList.add('me');
+      cells[idx(me)].textContent = '🙈';
+    }
+
+    function hint() {
+      const dx = melon.x - me.x, dy = melon.y - me.y;
+      const dist = Math.abs(dx) + Math.abs(dy);
+      bubbleEl.className = 'bubble';
+      if (dist === 0) { bubbleEl.textContent = 'そこ！ たたいて！'; bubbleEl.classList.add('bingo'); return; }
+      const parts = [];
+      if (dx !== 0) parts.push(dx < 0 ? 'ひだり' : 'みぎ');
+      if (dy !== 0) parts.push(dy < 0 ? 'うえ' : 'した');
+      if (dist === 1) { bubbleEl.textContent = `あと ちょっと！ ${parts[0]}！`; bubbleEl.classList.add('near'); return; }
+      bubbleEl.textContent = `もっと ${parts.join('、')}！`;
+    }
+
+    function newRound() {
+      do { melon = { x: Math.floor(Math.random() * N), y: Math.floor(Math.random() * N) }; } while (melon.x === 3 && melon.y === 3);
+      me = { x: 3, y: 3 };
+      cells.forEach(c => { c.className = 'cell'; c.textContent = ''; });
+      roundEl.textContent = round;
+      locked = false; hitBtn.disabled = false;
+      render(); hint();
+    }
+
+    function move(dx, dy) {
+      if (!playing || locked) return;
+      me.x = Math.max(0, Math.min(N - 1, me.x + dx));
+      me.y = Math.max(0, Math.min(N - 1, me.y + dy));
+      GameAudio.playClickTick();
+      render(); hint();
+    }
+
+    function hit() {
+      if (!playing || locked) return;
+      if (me.x === melon.x && me.y === melon.y) {
+        locked = true; hitBtn.disabled = true;
+        cells[idx(melon)].className = 'cell melon';
+        cells[idx(melon)].textContent = '🍉💥';
+        bubbleEl.textContent = 'わったー！ 🎉'; bubbleEl.className = 'bubble bingo';
+        GameAudio.playPunchImpact(); setTimeout(() => GameAudio.playClearFanfare(), 150);
+        if (round >= ROUNDS) setTimeout(finish, 900);
+        else setTimeout(() => { round++; newRound(); }, 1200);
+      } else {
+        misses++; missEl.textContent = misses;
+        cells[idx(me)].classList.add('miss');
+        cells[idx(me)].textContent = '';
+        bubbleEl.textContent = 'からぶり！ +3びょう'; bubbleEl.className = 'bubble';
+        GameAudio.playFailBuzz();
+        render();
+        setTimeout(hint, 700);
+      }
+    }
+
+    function finish() {
+      playing = false; clearInterval(clockTimer);
+      const total = Math.round(((performance.now() - startTime) / 1000 + misses * PENALTY) * 10) / 10;
+      endTextEl.textContent = `3こ ぜんぶ われたよ！ タイム ${total}びょう（からぶり ${misses}かい）`;
+      endOverlay.classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'suika-wari', score: total, higherIsBetter: false, unit: 'びょう', title: '🍉 すいかわり ランキング' });
+    }
+
+    function start() {
+      round = 1; misses = 0; missEl.textContent = '0'; timeEl.textContent = '0.0';
+      startOverlay.classList.add('hide'); endOverlay.classList.add('hide');
+      playing = true; startTime = performance.now();
+      clearInterval(clockTimer);
+      clockTimer = setInterval(() => { if (playing) timeEl.textContent = ((performance.now() - startTime) / 1000 + misses * PENALTY).toFixed(1); }, 100);
+      newRound();
+    }
+
+    document.getElementById('upBtn').addEventListener('click', () => move(0, -1));
+    document.getElementById('downBtn').addEventListener('click', () => move(0, 1));
+    document.getElementById('leftBtn').addEventListener('click', () => move(-1, 0));
+    document.getElementById('rightBtn').addEventListener('click', () => move(1, 0));
+    hitBtn.addEventListener('click', hit);
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowUp') { e.preventDefault(); move(0, -1); }
+      else if (e.code === 'ArrowDown') { e.preventDefault(); move(0, 1); }
+      else if (e.code === 'ArrowLeft') { e.preventDefault(); move(-1, 0); }
+      else if (e.code === 'ArrowRight') { e.preventDefault(); move(1, 0); }
+      else if (e.code === 'Space') { e.preventDefault(); hit(); }
+    });
+    document.getElementById('startBtn').addEventListener('click', start);
+    document.getElementById('retryBtn').addEventListener('click', start);
+    render();
+  </script>
+</body>
+</html>
