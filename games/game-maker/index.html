@@ -36,6 +36,18 @@
   .arena { position: relative; height: 380px; border-radius: 20px; overflow: hidden; }
   .faller { position: absolute; font-size: 2rem; transform: translate(-50%, -50%); }
   .hero { position: absolute; bottom: 4%; font-size: 2.8rem; transform: translateX(-50%); }
+  .hero { z-index: 6; }
+  .faller { z-index: 2; }
+  .dark { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+  .bullet { position: absolute; font-size: 1.2rem; transform: translate(-50%, -50%); z-index: 3; }
+  .scare {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 8;
+    font-size: 3.2rem; font-weight: 900; color: #fff; background: rgba(160,0,0,0.55); opacity: 0; pointer-events: none;
+  }
+  .scare.on { animation: scareOn 0.45s ease-out; }
+  @keyframes scareOn { 0% { opacity: 1; } 100% { opacity: 0; } }
+  .genre-hint { text-align: center; font-size: 0.85rem; font-weight: bold; color: #555; margin-top: 8px; }
+  .pad-btn.fire { background: #FF5D8F; color: #fff; box-shadow: 0 5px 0 #c73f6a; font-size: 1.1rem; }
   .pad { display: flex; justify-content: center; gap: 24px; margin-top: 14px; }
   .pad-btn {
     font-size: 1.6rem; font-weight: bold; padding: 16px 38px; border: none; border-radius: 16px; background: #fff; color: #333;
@@ -74,6 +86,7 @@
     <!-- 1. つくる -->
     <div class="panel" id="makerPanel">
       <div class="maker-title">じぶんの ゲームを つくろう！ すきな ものを えらんでね</div>
+      <div class="group"><div class="group-label">⓪ ジャンル（ゲームの しゅるい）</div><div class="opts" id="optGenre"></div></div>
       <div class="group"><div class="group-label">① しゅじんこう</div><div class="opts" id="optHero"></div></div>
       <div class="group"><div class="group-label">② あつめる もの（とると +1）</div><div class="opts" id="optItem"></div></div>
       <div class="group"><div class="group-label">③ よける てき（あたると ❤️−1）</div><div class="opts" id="optEnemy"></div></div>
@@ -93,9 +106,11 @@
         <span>⭐ <span id="scoreDisplay">0</span></span>
         <span>⏱️ <span id="timeDisplay">20</span></span>
       </div>
-      <div class="arena" id="arena"><span class="hero" id="hero"></span></div>
+      <div class="arena" id="arena"><span class="hero" id="hero"></span><div class="dark" id="dark" style="display:none"></div><div class="scare" id="scare">わっ！</div></div>
+      <div class="genre-hint" id="genreHint">&nbsp;</div>
       <div class="pad">
         <button class="pad-btn" id="leftBtn">⬅️</button>
+        <button class="pad-btn fire" id="fireBtn" style="display:none">🔫 うつ</button>
         <button class="pad-btn" id="rightBtn">➡️</button>
       </div>
     </div>
@@ -137,9 +152,14 @@
       ['🏖️','うみ','linear-gradient(180deg,#8FE3FF,#FFE9A8)'],
       ['🏙️','まち','linear-gradient(180deg,#FFD9A0,#9AA7C0)'],
     ];
+    const GENRES = [
+      ['🏃', 'アクション', 'あつめて よけよう！'],
+      ['👻', 'ホラー', 'くらい！ ライトの まわりしか みえないよ'],
+      ['🔫', 'シューティング', '🔫で てきを うとう！(スペースキーでも うてるよ)'],
+    ];
     const GAME_SEC = 20, TICK_MS = 50, START_LIVES = 3;
 
-    const sel = { hero: 0, item: 0, enemy: 0, stage: 0 };
+    const sel = { genre: 0, hero: 0, item: 0, enemy: 0, stage: 0 };
 
     function makeOpts(elId, list, key, withName) {
       const wrap = document.getElementById(elId);
@@ -153,12 +173,15 @@
       });
     }
     function renderAll() {
+      makeOpts('optGenre', GENRES, 'genre');
       makeOpts('optHero', HEROES, 'hero');
       makeOpts('optItem', ITEMS, 'item');
       makeOpts('optEnemy', ENEMIES, 'enemy');
       makeOpts('optStage', STAGES, 'stage');
-      document.getElementById('preview').textContent =
-        `${HEROES[sel.hero][0]} が ${ITEMS[sel.item][0]} を あつめて ${ENEMIES[sel.enemy][0]} を よける  ${STAGES[sel.stage][0]}`;
+      const g = sel.genre;
+      document.getElementById('preview').textContent = g === 2
+        ? `[${GENRES[g][1]}] ${HEROES[sel.hero][0]} が ${ENEMIES[sel.enemy][0]} を うって ${ITEMS[sel.item][0]} を あつめる  ${STAGES[sel.stage][0]}`
+        : `[${GENRES[g][1]}] ${HEROES[sel.hero][0]} が ${ITEMS[sel.item][0]} を あつめて ${ENEMIES[sel.enemy][0]} を よける  ${STAGES[sel.stage][0]}`;
     }
 
     const makerPanel = document.getElementById('makerPanel');
@@ -173,6 +196,11 @@
 
     let playing = false, heroX = 50, dir = 0, lives, score, timeLeft;
     let fallers = [], spawnCd = 0, tickTimer = null, clockTimer = null, myName = '';
+    let bullets = [], shootCd = 0;
+    const darkEl = document.getElementById('dark');
+    const scareEl = document.getElementById('scare');
+    const fireBtn = document.getElementById('fireBtn');
+    const genreHintEl = document.getElementById('genreHint');
 
     function show(panel) {
       [makerPanel, playPanel, resultPanel].forEach(p => p.classList.add('hide'));
@@ -185,6 +213,11 @@
       arenaEl.style.background = STAGES[sel.stage][2];
       heroEl.textContent = HEROES[sel.hero][0];
       fallers.forEach(f => f.el.remove()); fallers = [];
+      bullets.forEach(b => b.el.remove()); bullets = []; shootCd = 0;
+      const g = sel.genre;
+      darkEl.style.display = g === 1 ? 'block' : 'none';
+      fireBtn.style.display = g === 2 ? '' : 'none';
+      genreHintEl.textContent = `${GENRES[g][0]} ${GENRES[g][1]}：${GENRES[g][2]}`;
       heroX = 50; dir = 0; lives = START_LIVES; score = 0; timeLeft = GAME_SEC; spawnCd = 6;
       livesEl.textContent = lives; scoreEl.textContent = 0; timeEl.textContent = timeLeft;
       heroEl.style.left = heroX + '%';
@@ -211,20 +244,60 @@
       heroX = Math.max(6, Math.min(94, heroX + dir * 2.6));
       heroEl.style.left = heroX + '%';
       if (--spawnCd <= 0) { spawn(); spawnCd = 9 + Math.floor(Math.random() * 6); }
+      if (shootCd > 0) shootCd--;
       const speed = 1.7 + (GAME_SEC - timeLeft) * 0.05;
+
+      // ホラー：ライトの まわりだけ みえる
+      if (sel.genre === 1) {
+        darkEl.style.background = `radial-gradient(circle at ${heroX}% 88%, rgba(0,0,0,0) 55px, rgba(0,0,0,0.93) 150px)`;
+      }
+      // シューティング：たまが うえに すすむ
+      bullets = bullets.filter(b => {
+        b.y -= 5;
+        b.el.style.top = b.y + '%';
+        if (b.y < -5) { b.el.remove(); return false; }
+        const target = fallers.find(f => !f.item && Math.abs(f.x - b.x) < 8 && Math.abs(f.y - b.y) < 6);
+        if (target) {
+          target.el.remove();
+          fallers = fallers.filter(f => f !== target);
+          b.el.remove();
+          score++; scoreEl.textContent = score;
+          GameAudio.playPunchImpact();
+          return false;
+        }
+        return true;
+      });
+
       fallers = fallers.filter(f => {
         f.y += speed;
         f.el.style.top = f.y + '%';
         if (f.y > 80 && f.y < 96 && Math.abs(f.x - heroX) < 9) {
           f.el.remove();
           if (f.item) { score++; scoreEl.textContent = score; GameAudio.playClickTick(); }
-          else { lives--; livesEl.textContent = lives; GameAudio.playFailBuzz(); if (lives <= 0) { end(); } }
+          else {
+            lives--; livesEl.textContent = lives; GameAudio.playFailBuzz();
+            if (sel.genre === 1) { scareEl.classList.remove('on'); void scareEl.offsetWidth; scareEl.classList.add('on'); }
+            if (lives <= 0) { end(); }
+          }
           return false;
         }
         if (f.y > 108) { f.el.remove(); return false; }
         return true;
       });
     }
+
+    function fire() {
+      if (!playing || sel.genre !== 2 || shootCd > 0) return;
+      shootCd = 5;
+      const b = { x: heroX, y: 80, el: document.createElement('span') };
+      b.el.className = 'bullet'; b.el.textContent = '🔸';
+      b.el.style.left = b.x + '%'; b.el.style.top = b.y + '%';
+      arenaEl.appendChild(b.el);
+      bullets.push(b);
+      GameAudio.playGunshot();
+    }
+    fireBtn.addEventListener('click', fire);
+    window.addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); fire(); } });
 
     function end() {
       if (!playing) return;
@@ -233,11 +306,12 @@
       GameAudio.stopBGM();
       const survived = lives > 0;
       document.getElementById('resultTitle').textContent = survived ? '🎉 ゲームクリア！' : '😵 ゲームオーバー';
-      document.getElementById('resultText').textContent = `「${myName}」で ${score}こ あつめたよ！`;
+      document.getElementById('resultText').textContent = `${GENRES[sel.genre][0]}${GENRES[sel.genre][1]}ゲーム「${myName}」で ${score}てん！`;
       document.getElementById('keepMsg').textContent = ' ';
       show(resultPanel);
       if (survived) GameAudio.playClearFanfare();
-      Leaderboard.showRankFlow({ gameId: 'game-maker', score, higherIsBetter: true, unit: 'こ', title: '🛠️ ゲームを つくる ゲーム ランキング' });
+      // ジャンルごとに ランキングを わける
+      Leaderboard.showRankFlow({ gameId: ['game-maker', 'game-maker-horror', 'game-maker-shooter'][sel.genre] || 'game-maker', score, higherIsBetter: true, unit: 'こ', title: `🛠️ ゲームを つくる ゲーム ${GENRES[sel.genre][0]} ランキング` });
     }
 
     function hold(btn, d) {
@@ -275,8 +349,10 @@
         row.className = 'saved-row';
         const play = document.createElement('button');
         play.className = 'saved-play';
-        play.textContent = `▶ ${g.name}　${HEROES[g.hero][0]}${ITEMS[g.item][0]}${ENEMIES[g.enemy][0]}${STAGES[g.stage][0]}`;
+        const gi = GENRES[g.genre || 0] ? (g.genre || 0) : 0;
+        play.textContent = `▶ ${g.name}　${GENRES[gi][0]}${HEROES[g.hero][0]}${ITEMS[g.item][0]}${ENEMIES[g.enemy][0]}${STAGES[g.stage][0]}`;
         play.addEventListener('click', () => {
+          sel.genre = gi;
           sel.hero = g.hero; sel.item = g.item; sel.enemy = g.enemy; sel.stage = g.stage;
           document.getElementById('nameInput').value = g.name;
           renderAll();
@@ -296,9 +372,9 @@
     }
 
     document.getElementById('keepBtn').addEventListener('click', () => {
-      const game = { name: myName, hero: sel.hero, item: sel.item, enemy: sel.enemy, stage: sel.stage };
+      const game = { name: myName, genre: sel.genre, hero: sel.hero, item: sel.item, enemy: sel.enemy, stage: sel.stage };
       const list = loadSaved();
-      const dup = list.some(g => g.name === game.name && g.hero === game.hero && g.item === game.item && g.enemy === game.enemy && g.stage === game.stage);
+      const dup = list.some(g => g.name === game.name && (g.genre || 0) === game.genre && g.hero === game.hero && g.item === game.item && g.enemy === game.enemy && g.stage === game.stage);
       if (dup) { keepMsgEl.textContent = 'もう おいてあるよ！'; GameAudio.playClickTick(); return; }
       if (list.length >= MAX_SAVED) { keepMsgEl.textContent = `${MAX_SAVED}こ いっぱいだよ。✖で けしてね`; GameAudio.playFailBuzz(); return; }
       list.push(game);

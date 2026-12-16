@@ -507,8 +507,8 @@ const GAMES = [
     title: 'そうすけの ゲームを つくる ゲーム',
     emoji: '🛠️',
     color: '#A6C1EE',
-    path: 'games/game-maker/index.html?v=2',
-    desc: 'しゅじんこう・あつめる もの・てき・ばしょを えらんで、じぶんだけの ゲームを つくって あそぼう！「おいとく」で ほぞんも できるよ。',
+    path: 'games/game-maker/index.html?v=3',
+    desc: 'アクション・ホラー・シューティングの ジャンルを えらんで、しゅじんこうや てきも きめて、じぶんだけの ゲームを つくろう！「おいとく」で ほぞんも できるよ。',
   },
   {
     id: 'sniper-target',
