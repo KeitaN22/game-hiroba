@@ -26,7 +26,13 @@
   .song-note.done { background: #A6E8A0; color: #2e7d32; }
   .song-note.next { background: #FFD166; color: #7a5c00; transform: scale(1.15); }
 
-  .keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .inst-row { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .inst-btn {
+    border: none; border-radius: 999px; background: #fff; color: #333; font-weight: bold; font-size: 0.9rem;
+    padding: 8px 16px; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,0.2);
+  }
+  .inst-btn.sel { background: #B8F0B8; box-shadow: 0 0 0 3px #43A047, 0 3px 0 rgba(0,0,0,0.2); }
+  .keys { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
   .key {
     border: none; border-radius: 0 0 16px 16px; background: #fff; color: #333; cursor: pointer; user-select: none;
     touch-action: manipulation; height: 220px; display: flex; flex-direction: column; justify-content: flex-end;
@@ -38,9 +44,13 @@
   .key.down { transform: translateY(6px); box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
   .key.c0.down { background: #FFB3B3; } .key.c1.down { background: #FFD9A0; } .key.c2.down { background: #FFF3A0; }
   .key.c3.down { background: #B8F0B8; } .key.c4.down { background: #A8D8FF; } .key.c5.down { background: #D9B8FF; }
+  .key.c6.down { background: #FFC1E3; } .key.c7.down { background: #C8F7C5; } .key.c8.down { background: #FFE0B2; } .key.c9.down { background: #B3E0F2; }
+  .key { height: 200px; border-radius: 0 0 12px 12px; padding-bottom: 10px; }
+  .key .kn { font-size: 0.85rem; text-align: center; }
+  .key .kl { font-size: 0.75rem; padding: 2px 5px; }
   .key.hint { box-shadow: 0 0 0 4px #FF9A56, 0 8px 0 rgba(0,0,0,0.25); animation: hintPulse 0.6s ease-in-out infinite alternate; }
   @keyframes hintPulse { from { transform: translateY(0); } to { transform: translateY(-5px); } }
-  @media (max-width: 460px) { .key { height: 170px; } .key .kn { font-size: 0.95rem; } }
+  @media (max-width: 460px) { .key { height: 150px; } .key .kn { font-size: 0.7rem; } }
 
   .overlay {
     position: absolute; inset: -6px; background: rgba(0,0,0,0.8); border-radius: 24px;
@@ -67,8 +77,10 @@
     <button class="mode-btn" id="songBtn">🎵 おてほん（きらきらぼし）</button>
   </div>
 
+  <div class="inst-row" id="instRow"></div>
+
   <div class="stage-wrap">
-    <div class="msg" id="msg">キーボードの T Y U I O P を おしてみよう！</div>
+    <div class="msg" id="msg">キーボードの E R T Y U I O P を おしてみよう！</div>
     <div class="song-row" id="songRow"></div>
     <div class="keys" id="keys"></div>
 
@@ -90,17 +102,31 @@
       muteBtn.textContent = muted ? '🔇' : '🔊';
     });
 
-    // T=ド Y=レ U=ミ I=ファ O=ソ P=ラ
+    // E=ラ(ひくい) R=シ(ひくい) T=ド Y=レ U=ミ I=ファ O=ソ P=ラ  [ か @ =シ(たかい)  ]=ド(たかい)
     const NOTES = [
-      { key: 't', label: 'T', name: 'ド', freq: 261.63 },
-      { key: 'y', label: 'Y', name: 'レ', freq: 293.66 },
-      { key: 'u', label: 'U', name: 'ミ', freq: 329.63 },
-      { key: 'i', label: 'I', name: 'ファ', freq: 349.23 },
-      { key: 'o', label: 'O', name: 'ソ', freq: 392.00 },
-      { key: 'p', label: 'P', name: 'ラ', freq: 440.00 },
+      { keys: ['e'], label: 'E', name: 'ラ↓', freq: 220.00 },
+      { keys: ['r'], label: 'R', name: 'シ↓', freq: 246.94 },
+      { keys: ['t'], label: 'T', name: 'ド', freq: 261.63 },
+      { keys: ['y'], label: 'Y', name: 'レ', freq: 293.66 },
+      { keys: ['u'], label: 'U', name: 'ミ', freq: 329.63 },
+      { keys: ['i'], label: 'I', name: 'ファ', freq: 349.23 },
+      { keys: ['o'], label: 'O', name: 'ソ', freq: 392.00 },
+      { keys: ['p'], label: 'P', name: 'ラ', freq: 440.00 },
+      { keys: ['[', '@'], label: '[', name: 'シ↑', freq: 493.88 },
+      { keys: [']'], label: ']', name: 'ド↑', freq: 523.25 },
     ];
-    // きらきらぼし：ドドソソララソ ファファミミレレド（NOTES の じゅんばん）
-    const SONG = [0,0,4,4,5,5,4, 3,3,2,2,1,1,0];
+    const keyIndex = (k) => NOTES.findIndex(n => n.keys.includes(k));
+    // きらきらぼし：ドドソソララソ ファファミミレレド（キーで しめす）
+    const SONG = ['t','t','o','o','p','p','o', 'i','i','u','u','y','y','t'].map(keyIndex);
+
+    // いろいろな おと（ピアノ・オルガン・ふえ・ベル）
+    const INSTRUMENTS = [
+      { name: '🎹 ピアノ', parts: [[1, 'triangle', 0.35], [2, 'sine', 0.12]], decay: 0.9 },
+      { name: '⛪ オルガン', parts: [[1, 'square', 0.12], [2, 'square', 0.06], [0.5, 'sine', 0.2]], decay: 0.5 },
+      { name: '🪈 ふえ', parts: [[1, 'sine', 0.4], [3, 'sine', 0.05]], decay: 0.7 },
+      { name: '🔔 ベル', parts: [[1, 'sine', 0.3], [2.76, 'sine', 0.15], [5.4, 'sine', 0.06]], decay: 1.6 },
+    ];
+    let instIdx = 0;
 
     let ctx = null;
     function getCtx() {
@@ -112,14 +138,27 @@
       if (muted) return;
       const c = getCtx(); if (!c) return;
       const t = c.currentTime;
-      [[1, 'triangle', 0.35], [2, 'sine', 0.12]].forEach(([mul, type, vol]) => {
+      const inst = INSTRUMENTS[instIdx];
+      inst.parts.forEach(([mul, type, vol]) => {
         const o = c.createOscillator(), g = c.createGain();
         o.type = type; o.frequency.value = freq * mul;
         g.gain.setValueAtTime(0.0001, t);
         g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + inst.decay);
         o.connect(g); g.connect(c.destination);
-        o.start(t); o.stop(t + 0.95);
+        o.start(t); o.stop(t + inst.decay + 0.05);
+      });
+    }
+
+    const instRowEl = document.getElementById('instRow');
+    function renderInst() {
+      instRowEl.innerHTML = '';
+      INSTRUMENTS.forEach((ins, i) => {
+        const b = document.createElement('button');
+        b.className = 'inst-btn' + (i === instIdx ? ' sel' : '');
+        b.textContent = ins.name;
+        b.addEventListener('click', () => { instIdx = i; playTone(NOTES[2].freq); renderInst(); });
+        instRowEl.appendChild(b);
       });
     }
 
@@ -177,12 +216,12 @@
     }
 
     window.addEventListener('keydown', (e) => {
-      if (e.repeat) return;
-      const idx = NOTES.findIndex(n => n.key === e.key.toLowerCase());
-      if (idx >= 0) press(idx);
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const idx = keyIndex(e.key.toLowerCase());
+      if (idx >= 0) { e.preventDefault(); press(idx); }
     });
     window.addEventListener('keyup', (e) => {
-      const idx = NOTES.findIndex(n => n.key === e.key.toLowerCase());
+      const idx = keyIndex(e.key.toLowerCase());
       if (idx >= 0) keyEls[idx].classList.remove('down');
     });
 
@@ -215,7 +254,7 @@
       countEl.textContent = '0';
       timeEl.textContent = '0.0';
       endOverlay.classList.add('hide');
-      msgEl.textContent = 'キーボードの T Y U I O P を おしてみよう！（がめんの キーも タップできるよ）';
+      msgEl.textContent = 'キーボードの E R T Y U I O P [ ] を おしてみよう！（がめんの キーも タップできるよ）';
       keyEls.forEach(k => k.classList.remove('hint'));
       renderSong();
     }
@@ -228,6 +267,7 @@
     songBtn.addEventListener('click', () => { startSong(); setModeButtons(); });
     document.getElementById('againBtn').addEventListener('click', () => { startSong(); setModeButtons(); });
 
+    renderInst();
     renderSong();
   </script>
 </body>

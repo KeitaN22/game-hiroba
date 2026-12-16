@@ -531,7 +531,7 @@ const GAMES = [
     title: 'そうすけの えんそうゲーム',
     emoji: '🎹',
     color: '#A6C1EE',
-    path: 'games/piano-play/index.html',
-    desc: 'T=ド Y=レ U=ミ I=ファ O=ソ P=ラ！キーボードで ピアノを ひいて、きらきらぼしにも ちょうせんしよう。',
+    path: 'games/piano-play/index.html?v=2',
+    desc: 'T=ド Y=レ U=ミ I=ファ O=ソ P=ラ！10この おとと 4つの がっきで ひいて、きらきらぼしにも ちょうせんしよう。',
   },
 ];
