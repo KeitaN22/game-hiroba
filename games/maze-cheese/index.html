@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの ねずみの めいろ</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 440px; }
+  .hud { display: flex; justify-content: center; gap: 18px; font-size: 1.1rem; font-weight: bold; background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px; margin-bottom: 10px; }
+  .maze { display: grid; aspect-ratio: 1; background: #fff8e1; border: 6px solid #5d4037; border-radius: 12px; overflow: hidden; }
+  .cell { display: flex; align-items: center; justify-content: center; line-height: 1; overflow: hidden; }
+  .cell.wall { background: #5d4037; }
+  .pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 8px; justify-content: center; margin-top: 12px; }
+  .pad button { font-size: 1.8rem; height: 60px; border: none; border-radius: 16px; background: #FF9A56; color: #fff; box-shadow: 0 5px 0 #c96e2e; cursor: pointer; touch-action: manipulation; user-select: none; }
+  .pad button:active { transform: translateY(3px); box-shadow: 0 2px 0 #c96e2e; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.8); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud">
+      <span>🧀 <span id="level">1</span> / 3</span>
+      <span>⏱ <span id="time">0</span> びょう</span>
+    </div>
+    <div class="maze" id="maze"></div>
+    <div class="pad">
+      <span></span><button data-d="up">⬆️</button><span></span>
+      <button data-d="left">⬅️</button><button data-d="down">⬇️</button><button data-d="right">➡️</button>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🐭 ねずみの めいろ</h2>
+      <p>
+        やじるしで ねずみを うごかして、チーズ🧀まで いこう！<br>
+        めいろは 3つ。だんだん おおきくなるよ。<br>
+        はやく ゴールしてね！（キーボードの やじるしでも OK）
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <h2>🎉 ゴール！</h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=2"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+
+    const SIZES = [9, 11, 13];
+    const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+    let level = 0, size = 9, grid = [], cells = [], mouse = { x: 1, y: 1 }, playing = false, startAt = 0, clock = null;
+
+    function makeMaze(n) {
+      const g = Array.from({ length: n }, () => Array(n).fill(1));
+      const stack = [[1, 1]]; g[1][1] = 0;
+      while (stack.length) {
+        const [x, y] = stack[stack.length - 1];
+        const next = [[2, 0], [-2, 0], [0, 2], [0, -2]]
+          .map(([dx, dy]) => [x + dx, y + dy, x + dx / 2, y + dy / 2])
+          .filter(([nx, ny]) => nx > 0 && ny > 0 && nx < n - 1 && ny < n - 1 && g[ny][nx] === 1);
+        if (!next.length) { stack.pop(); continue; }
+        const [nx, ny, wx, wy] = next[Math.floor(Math.random() * next.length)];
+        g[wy][wx] = 0; g[ny][nx] = 0; stack.push([nx, ny]);
+      }
+      return g;
+    }
+    function build() {
+      size = SIZES[level]; grid = makeMaze(size); mouse = { x: 1, y: 1 };
+      const m = $('maze'); m.innerHTML = ''; cells = [];
+      m.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+      m.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+      m.style.fontSize = `min(${Math.floor(300 / size)}px, ${Math.floor(68 / size)}vw)`;
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        const c = document.createElement('div');
+        c.className = 'cell' + (grid[y][x] ? ' wall' : '');
+        m.appendChild(c); cells.push(c);
+      }
+      cells[(size - 2) * size + (size - 2)].textContent = '🧀';
+      cells[mouse.y * size + mouse.x].textContent = '🐭';
+      $('level').textContent = level + 1;
+    }
+    function move(dir) {
+      if (!playing) return;
+      const [dx, dy] = DIRS[dir];
+      const nx = mouse.x + dx, ny = mouse.y + dy;
+      if (grid[ny][nx]) return;
+      cells[mouse.y * size + mouse.x].textContent = '';
+      mouse = { x: nx, y: ny };
+      cells[ny * size + nx].textContent = '🐭';
+      GameAudio.playClickTick();
+      if (nx === size - 2 && ny === size - 2) {
+        GameAudio.playClearFanfare();
+        level++;
+        if (level >= SIZES.length) end(); else build();
+      }
+    }
+    function elapsed() { return Math.round((Date.now() - startAt) / 100) / 10; }
+    function end() {
+      playing = false; clearInterval(clock);
+      const t = elapsed(); $('time').textContent = t;
+      $('endText').textContent = `3つの めいろを ${t}びょうで クリア！`;
+      $('endOverlay').classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'maze-cheese', score: t, higherIsBetter: false, unit: 'びょう', title: '🐭 ねずみの めいろ ランキング' });
+    }
+    function start() {
+      clearInterval(clock);
+      level = 0; playing = true; startAt = Date.now(); $('time').textContent = '0';
+      $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
+      build();
+      clock = setInterval(() => { $('time').textContent = Math.floor(elapsed()); }, 200);
+    }
+
+    document.querySelectorAll('.pad button').forEach(b => b.addEventListener('pointerdown', (e) => { e.preventDefault(); move(b.dataset.d); }));
+    window.addEventListener('keydown', (e) => {
+      const d = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key];
+      if (d) { e.preventDefault(); move(d); }
+    });
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
+    build();
+  </script>
+</body>
+</html>

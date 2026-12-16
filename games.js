@@ -582,4 +582,12 @@ const GAMES = [
     path: 'games/sushi-belt/index.html',
     desc: 'ながれてくる おさらから、おきゃくさんが ほしい ものを タップ！はやく ただしく とろう。',
   },
+  {
+    id: 'maze-cheese',
+    title: 'そうすけの ねずみの めいろ',
+    emoji: '🐭',
+    color: '#8d6e63',
+    path: 'games/maze-cheese/index.html',
+    desc: 'やじるしで ねずみを うごかして、チーズまで いこう！3つの めいろを はやく クリアしてね。',
+  },
 ];
