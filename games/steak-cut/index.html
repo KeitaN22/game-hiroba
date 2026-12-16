@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの ステーキきりゲーム</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 460px; }
+  .hud { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 1.05rem; font-weight: bold; background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px; margin-bottom: 10px; }
+  .msg { text-align: center; font-size: 1.15rem; font-weight: bold; min-height: 30px; margin-bottom: 8px; color: #5a2d0c; }
+  .plate { background: #fff; border-radius: 24px; padding: 8px; box-shadow: 0 8px 0 rgba(0,0,0,0.2); }
+  canvas { display: block; width: 100%; height: auto; border-radius: 16px; background: #f4f1ea; touch-action: none; cursor: crosshair; }
+  .result { text-align: center; min-height: 70px; margin-top: 10px; }
+  .pct { font-size: 2.6rem; font-weight: bold; color: #E53935; }
+  .comment { font-size: 1.1rem; font-weight: bold; color: #5a2d0c; }
+  .next-wrap { display: flex; justify-content: center; margin-top: 8px; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.8); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+  .hide { display: none; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud">
+      <span>🥩 <span id="round">1</span> / 3</span>
+      <span id="phaseLabel">れんしゅう</span>
+      <span>⭐ ごうけい: <span id="total">0</span></span>
+    </div>
+    <div class="msg" id="msg">くろい てんを なぞって きってね</div>
+    <div class="plate"><canvas id="cv" width="400" height="300"></canvas></div>
+    <div class="result" id="result"></div>
+    <div class="next-wrap"><button class="big-btn hide" id="nextBtn">▶ つぎへ</button></div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🥩 ステーキきりゲーム</h2>
+      <p>
+        まず れんしゅう！ ステーキの くろい てんを なぞって きろう。<br>
+        つぎは ほんばん！ てんが きえるよ。さっきと おなじ ところを きってね。<br>
+        どれくらい あっているかが 「94%」みたいに でるよ。ぜんぶで 3まい！
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <h2>🎉 おしまい！</h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=2"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+
+    const cv = $('cv'), ctx = cv.getContext('2d');
+    const ROUNDS = 3, N = 80;
+
+    // お手本のライン（400x300）
+    const SHAPES = [
+      (t) => ({ x: 200, y: 45 + 210 * t }),
+      (t) => ({ x: 60 + 280 * t, y: 95 + 110 * t }),
+      (t) => ({ x: 55 + 290 * t, y: 150 + 55 * Math.sin(t * Math.PI * 2) }),
+    ];
+    function targetPath(r) { const f = SHAPES[r]; const a = []; for (let i = 0; i <= N; i++) a.push(f(i / N)); return a; }
+
+    let round = 0, total = 0, phase = 'idle', target = [], stroke = [], drawing = false, locked = true;
+
+    function drawSteak() {
+      ctx.clearRect(0, 0, 400, 300);
+      ctx.fillStyle = '#f4f1ea'; ctx.fillRect(0, 0, 400, 300);
+      // plate
+      ctx.beginPath(); ctx.ellipse(200, 150, 190, 135, 0, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.strokeStyle = '#ddd'; ctx.lineWidth = 3; ctx.stroke();
+      // steak
+      ctx.beginPath(); ctx.ellipse(200, 150, 165, 112, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#9b4a22'; ctx.fill();
+      ctx.lineWidth = 8; ctx.strokeStyle = '#f2d9b0'; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(200, 150, 140, 90, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#b05a2c'; ctx.fill();
+      // grill marks
+      ctx.strokeStyle = 'rgba(60,25,8,0.45)'; ctx.lineWidth = 6;
+      for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(110 + i * 28, 80); ctx.lineTo(160 + i * 28, 225); ctx.stroke(); }
+    }
+    function drawDots() {
+      ctx.fillStyle = '#111';
+      for (let i = 0; i <= N; i += 3) { const p = target[i]; ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); ctx.fill(); }
+    }
+    function drawStroke(color) {
+      if (stroke.length < 2) return;
+      ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(stroke[0].x, stroke[0].y);
+      for (const p of stroke) ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+    function redraw(showDots, showStroke, strokeColor) {
+      drawSteak(); if (showDots) drawDots(); if (showStroke) drawStroke(strokeColor || '#fff');
+    }
+
+    function densify(pts) {
+      const out = [];
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(d / 3));
+        for (let k = 0; k < n; k++) out.push({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n });
+      }
+      out.push(pts[pts.length - 1]);
+      return out;
+    }
+    function nearest(p, arr) { let m = 1e9; for (const q of arr) { const d = Math.hypot(p.x - q.x, p.y - q.y); if (d < m) m = d; } return m; }
+    function accuracy() {
+      if (stroke.length < 2) return 0;
+      const us = densify(stroke);
+      let len = 0; for (let i = 1; i < stroke.length; i++) len += Math.hypot(stroke[i].x - stroke[i - 1].x, stroke[i].y - stroke[i - 1].y);
+      if (len < 40) return 0;
+      let cov = 0; for (const t of target) cov += nearest(t, us); cov /= target.length;
+      let pre = 0; for (const u of us) pre += nearest(u, target); pre /= us.length;
+      const d = (cov + pre) / 2;
+      return Math.max(0, Math.min(100, Math.round(100 - d * 3.4)));
+    }
+    function comment(p) {
+      if (p >= 97) return '🏆 ほとんど おなじ！ すごい！';
+      if (p >= 85) return '😲 おしい！ あとちょっと！';
+      if (p >= 50) return '🙂 ちょっと あってるよ';
+      return '😅 ぜんぜん ちがったよ…';
+    }
+
+    function pos(e) {
+      const r = cv.getBoundingClientRect();
+      return { x: (e.clientX - r.left) * 400 / r.width, y: (e.clientY - r.top) * 300 / r.height };
+    }
+
+    function startRound() {
+      target = targetPath(round); stroke = []; phase = 'practice'; locked = false;
+      $('round').textContent = round + 1; $('phaseLabel').textContent = 'れんしゅう';
+      $('msg').textContent = 'くろい てんを なぞって きってね'; $('result').innerHTML = '';
+      $('nextBtn').classList.add('hide');
+      redraw(true, false);
+    }
+    function startMain() {
+      stroke = []; phase = 'main'; locked = false;
+      $('phaseLabel').textContent = 'ほんばん';
+      $('msg').textContent = 'てんが きえたよ！ おなじ ところを きってね'; $('result').innerHTML = '';
+      $('nextBtn').classList.add('hide');
+      redraw(false, false);
+    }
+
+    function finishStroke() {
+      drawing = false; locked = true;
+      const p = accuracy();
+      GameAudio.playBladeSwish ? GameAudio.playBladeSwish() : GameAudio.playClickTick();
+      $('result').innerHTML = `<div class="pct">${p}%</div><div class="comment">${comment(p)}</div>`;
+      if (phase === 'practice') {
+        redraw(true, true, '#fff');
+        $('msg').textContent = 'れんしゅう おわり！';
+        $('nextBtn').textContent = '▶ ほんばんへ'; $('nextBtn').classList.remove('hide');
+        $('nextBtn').onclick = startMain;
+      } else {
+        total += p; $('total').textContent = total;
+        redraw(true, true, '#fff'); // お手本を みせる
+        if (p >= 85) GameAudio.playClearFanfare(); else GameAudio.playFailBuzz();
+        $('msg').textContent = 'くろい てんが ただしい ばしょだよ';
+        $('nextBtn').textContent = round + 1 >= ROUNDS ? '▶ けっか' : '▶ つぎの ステーキ';
+        $('nextBtn').classList.remove('hide');
+        $('nextBtn').onclick = () => { round++; if (round >= ROUNDS) end(); else startRound(); };
+      }
+    }
+
+    cv.addEventListener('pointerdown', (e) => {
+      if (locked || drawing) return;
+      e.preventDefault(); cv.setPointerCapture(e.pointerId);
+      drawing = true; stroke = [pos(e)];
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!drawing) return;
+      stroke.push(pos(e));
+      redraw(phase === 'practice', true, '#fff');
+    });
+    const up = () => { if (drawing) finishStroke(); };
+    cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointercancel', up);
+
+    function end() {
+      $('endText').textContent = `3まいの ごうけいは ${total}てん！（300てんまんてん）`;
+      $('endOverlay').classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'steak-cut', score: total, higherIsBetter: true, unit: 'てん', title: '🥩 ステーキきりゲーム ランキング' });
+    }
+    function start() {
+      round = 0; total = 0; $('total').textContent = '0';
+      $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
+      startRound();
+    }
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
+    drawSteak();
+  </script>
+</body>
+</html>

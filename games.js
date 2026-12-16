@@ -566,4 +566,12 @@ const GAMES = [
     path: 'games/balloon-blow/index.html',
     desc: 'ふうせんを おおきく ふくらませよう！でも ふくらませすぎると パーン！ちょうどいい ところで やめてね。',
   },
+  {
+    id: 'steak-cut',
+    title: 'そうすけの ステーキきりゲーム',
+    emoji: '🥩',
+    color: '#c0562b',
+    path: 'games/steak-cut/index.html',
+    desc: 'れんしゅうで くろい てんを なぞって、ほんばんは おなじ ところを きろう！どれくらい あってるか パーセントで わかるよ。',
+  },
 ];
