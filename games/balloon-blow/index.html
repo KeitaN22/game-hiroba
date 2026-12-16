@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの ふうせんふくらまし</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 460px; }
+  .hud { display: flex; justify-content: center; gap: 18px; font-size: 1.1rem; font-weight: bold; background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px; margin-bottom: 10px; }
+  .sky { position: relative; height: 340px; border-radius: 24px; background: rgba(255,255,255,0.6); box-shadow: 0 8px 0 rgba(0,0,0,0.15); overflow: hidden; }
+  .balloon { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); line-height: 1; user-select: none; }
+  .msg { position: absolute; top: 10px; left: 0; right: 0; text-align: center; font-size: 1.3rem; font-weight: bold; color: #1a4a6b; }
+  .msg.bad { color: #E53935; } .msg.good { color: #2e9e44; }
+  .pump { display: flex; justify-content: center; margin-top: 14px; }
+  .pump-btn { font-size: 1.4rem; font-weight: bold; padding: 20px 50px; border: none; border-radius: 999px; background: #FF9A56; color: #fff; cursor: pointer; box-shadow: 0 6px 0 #c96e2e; touch-action: none; user-select: none; }
+  .pump-btn.down { transform: translateY(4px); box-shadow: 0 2px 0 #c96e2e; }
+  .pump-btn:disabled { opacity: 0.5; }
+  .hint { text-align: center; margin-top: 8px; color: #355; font-size: 0.9rem; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.8); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud">
+      <span>🎈 <span id="round">1</span> / 5</span>
+      <span>⭐ ポイント: <span id="score">0</span></span>
+    </div>
+    <div class="sky">
+      <div class="msg" id="msg">ボタンを おしつづけてね</div>
+      <div class="balloon" id="balloon">🎈</div>
+    </div>
+    <div class="pump"><button class="pump-btn" id="pumpBtn" disabled>💨 ふくらます</button></div>
+    <div class="hint">おしている あいだ おおきくなるよ。はなすと ポイントに なる！ おおきすぎると パーン💥 で 0てん。（スペースキーでも OK）</div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🎈 ふうせんふくらまし</h2>
+      <p>
+        ボタンを おしつづけて ふうせんを おおきくしよう。<br>
+        おおきい ほど たかい ポイント！でも、わると 0てん。<br>
+        ちょうどいい ところで はなしてね。ぜんぶで 5こ！
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <h2>🎉 おしまい！</h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=2"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+
+    const ROUNDS = 5;
+    const balloon = $('balloon'), msg = $('msg'), pumpBtn = $('pumpBtn');
+    let round = 1, score = 0, size = 0, burstAt = 0, pumping = false, active = false, tick = null, nextTimer = null;
+
+    function say(t, cls) { msg.textContent = t; msg.className = 'msg' + (cls ? ' ' + cls : ''); }
+    function draw() { balloon.style.fontSize = (40 + size * 2.2) + 'px'; }
+    function newBalloon() {
+      size = 0; burstAt = 40 + Math.floor(Math.random() * 61); // 40..100
+      balloon.textContent = '🎈'; draw(); active = true; pumpBtn.disabled = false;
+      $('round').textContent = round; say('ボタンを おしつづけてね');
+    }
+    function startPump() {
+      if (!active || pumping) return;
+      pumping = true; pumpBtn.classList.add('down');
+      tick = setInterval(() => {
+        size += 1.2; draw();
+        if (Math.floor(size) % 10 === 0) GameAudio.playClickTick();
+        if (size >= burstAt) pop();
+      }, 50);
+    }
+    function stopPump() {
+      if (!pumping) return;
+      pumping = false; pumpBtn.classList.remove('down'); clearInterval(tick);
+      if (!active) return;
+      active = false; pumpBtn.disabled = true;
+      const pts = Math.floor(size);
+      score += pts; $('score').textContent = score;
+      say(`🎉 +${pts} ポイント！`, 'good'); GameAudio.playClearFanfare();
+      next();
+    }
+    function pop() {
+      pumping = false; pumpBtn.classList.remove('down'); clearInterval(tick);
+      active = false; pumpBtn.disabled = true;
+      balloon.textContent = '💥';
+      say('パーン！ 0てん…', 'bad'); GameAudio.playFailBuzz();
+      next();
+    }
+    function next() {
+      nextTimer = setTimeout(() => { if (round >= ROUNDS) end(); else { round++; newBalloon(); } }, 1200);
+    }
+    function end() {
+      $('endText').textContent = `ぜんぶで ${score}ポイント！`;
+      $('endOverlay').classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'balloon-blow', score, higherIsBetter: true, unit: 'ポイント', title: '🎈 ふうせんふくらまし ランキング' });
+    }
+    function start() {
+      clearInterval(tick); clearTimeout(nextTimer);
+      round = 1; score = 0; pumping = false; $('score').textContent = '0';
+      $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
+      newBalloon();
+    }
+
+    pumpBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); startPump(); });
+    window.addEventListener('pointerup', stopPump);
+    window.addEventListener('pointercancel', stopPump);
+    window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); startPump(); } });
+    window.addEventListener('keyup', (e) => { if (e.code === 'Space') stopPump(); });
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
+  </script>
+</body>
+</html>

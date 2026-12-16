@@ -558,4 +558,12 @@ const GAMES = [
     path: 'games/janken-champ/index.html',
     desc: 'どうぶつたちと じゃんけんしょうぶ！まけるまで なんれんしょう できるかな？',
   },
+  {
+    id: 'balloon-blow',
+    title: 'そうすけの ふうせんふくらまし',
+    emoji: '🎈',
+    color: '#4fc3f7',
+    path: 'games/balloon-blow/index.html',
+    desc: 'ふうせんを おおきく ふくらませよう！でも ふくらませすぎると パーン！ちょうどいい ところで やめてね。',
+  },
 ];
