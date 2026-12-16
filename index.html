@@ -205,7 +205,7 @@
       ['💰','money',100], ['🍪','snack',5], ['🍩','snack',6], ['💰','money',100], ['🍬','snack',8],
       ['💰','money',120], ['🍮','snack',8], ['🍭','snack',8], ['💰','money',150], ['🍫','snack',10],
       ['💰','money',150], ['🍪','snack',10], ['🍦','snack',10], ['💰','money',200], ['🍩','snack',12],
-      ['💰','money',200], ['🍬','snack',15], ['💰','money',250], ['🍰','snack',20], ['🎁','money',500],
+      ['💰','money',200], ['🍬','snack',15], ['💰','money',250], ['🎉','jackpot',0], ['🎁','money',500],
     ];
     const adventBtn = document.getElementById('adventBtn');
     const adventOverlay = document.getElementById('adventOverlay');
@@ -242,7 +242,14 @@
       opened.add(day);
       localStorage.setItem(adventKey(), JSON.stringify([...opened]));
       const [mark, kind, amount] = ADVENT_GIFTS[day - 1];
-      if (kind === 'money') {
+      if (kind === 'jackpot') {
+        // 24にちの おおあたり：おかし1000こ と おかね3000
+        const next = getSnackCount() + 1000;
+        localStorage.setItem(SNACK_KEY, String(next));
+        snackCountEl.textContent = next;
+        handleMoneyChange(bumpMoneyCount(3000));
+        adventResult.textContent = '🎉 おおあたり！！ おかし 1000こ と おかね 3000 もらったよ！';
+      } else if (kind === 'money') {
         handleMoneyChange(bumpMoneyCount(amount));
         adventResult.textContent = `${mark} おかね ${amount} もらったよ！`;
       } else {
