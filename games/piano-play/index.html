@@ -134,9 +134,16 @@
       if (ctx && ctx.state === 'suspended') ctx.resume();
       return ctx;
     }
+    // さいしょの クリックや キーで おとを つかえるように じゅんびする
+    ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => getCtx(), { once: false, passive: true }));
+
     function playTone(freq) {
       if (muted) return;
       const c = getCtx(); if (!c) return;
+      if (c.state === 'suspended') { c.resume().then(() => playToneNow(c, freq)); return; }
+      playToneNow(c, freq);
+    }
+    function playToneNow(c, freq) {
       const t = c.currentTime;
       const inst = INSTRUMENTS[instIdx];
       inst.parts.forEach(([mul, type, vol]) => {
@@ -215,13 +222,17 @@
       }
     }
 
+    // e.code を つかう：にほんご にゅうりょく（IME）が オンでも ちゃんと おとが でる
+    const CODE_TO_INDEX = { KeyE: 0, KeyR: 1, KeyT: 2, KeyY: 3, KeyU: 4, KeyI: 5, KeyO: 6, KeyP: 7, BracketLeft: 8, BracketRight: 9 };
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      const idx = keyIndex(e.key.toLowerCase());
+      let idx = CODE_TO_INDEX[e.code];
+      if (idx === undefined) idx = keyIndex((e.key || '').toLowerCase());
       if (idx >= 0) { e.preventDefault(); press(idx); }
     });
     window.addEventListener('keyup', (e) => {
-      const idx = keyIndex(e.key.toLowerCase());
+      let idx = CODE_TO_INDEX[e.code];
+      if (idx === undefined) idx = keyIndex((e.key || '').toLowerCase());
       if (idx >= 0) keyEls[idx].classList.remove('down');
     });
 
