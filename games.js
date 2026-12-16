@@ -531,7 +531,7 @@ const GAMES = [
     title: 'そうすけの えんそうゲーム',
     emoji: '🎹',
     color: '#A6C1EE',
-    path: 'games/piano-play/index.html?v=4',
-    desc: 'T=ド Y=レ U=ミ I=ファ O=ソ P=ラ！10この おとと 4つの がっきに、シンバル(Z)と カスタネット(X)も！きらきらぼしにも ちょうせんしよう。',
+    path: 'games/piano-play/index.html?v=5',
+    desc: 'T=ド Y=レ U=ミ I=ファ O=ソ P=ラ！ピアノ・ギター・バイオリンなど 11の がっきと、シンバル・たいこなど 5つの うちもので えんそうしよう！',
   },
 ];
