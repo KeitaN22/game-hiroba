@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの おすしやさん</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 460px; }
+  .hud { display: flex; justify-content: center; gap: 18px; font-size: 1.1rem; font-weight: bold; background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px; margin-bottom: 10px; }
+  .order { text-align: center; background: #fff; border-radius: 20px; padding: 10px; margin-bottom: 10px; box-shadow: 0 5px 0 rgba(0,0,0,0.15); font-size: 1.1rem; font-weight: bold; color: #7a3b00; }
+  .order .want { font-size: 3rem; display: block; }
+  .msg { text-align: center; min-height: 28px; font-size: 1.2rem; font-weight: bold; margin-bottom: 6px; }
+  .msg.good { color: #2e9e44; } .msg.bad { color: #E53935; }
+  .belt { position: relative; height: 150px; border-radius: 20px; overflow: hidden; background: repeating-linear-gradient(90deg, #8d6e63 0 20px, #795548 20px 40px); box-shadow: inset 0 0 0 6px #4e342e; }
+  .dish { position: absolute; top: 36px; width: 70px; height: 70px; border-radius: 50%; background: #fff; border: 3px solid #ddd; font-size: 2.4rem; display: flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; touch-action: manipulation; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.8); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud">
+      <span>⏱ のこり: <span id="time">30</span></span>
+      <span>⭐ ポイント: <span id="score">0</span></span>
+    </div>
+    <div class="order">おきゃくさんが ほしいのは…<span class="want" id="want">🍣</span></div>
+    <div class="msg" id="msg">&nbsp;</div>
+    <div class="belt" id="belt"></div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🍣 おすしやさん</h2>
+      <p>
+        ながれてくる おさらから、おきゃくさんが ほしい たべものを タップしよう！<br>
+        あたり +1　まちがい −1　30びょうで なんこ とれるかな？
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <h2>⏰ しゅうりょう！</h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=2"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+
+    const FOODS = ['🍣', '🍤', '🥚', '🐙', '🍙', '🍰', '🍉', '🍩'];
+    const GAME_SEC = 30;
+    const belt = $('belt');
+    let want = FOODS[0], score = 0, timeLeft = GAME_SEC, playing = false, dishes = [], moveTimer = null, spawnTimer = null, clockTimer = null, msgTimer = null;
+
+    function say(t, cls) { $('msg').textContent = t; $('msg').className = 'msg ' + (cls || ''); clearTimeout(msgTimer); msgTimer = setTimeout(() => { $('msg').innerHTML = '&nbsp;'; }, 700); }
+    function newWant() { let w; do { w = FOODS[Math.floor(Math.random() * FOODS.length)]; } while (w === want); want = w; $('want').textContent = want; }
+
+    function spawn() {
+      if (!playing) return;
+      const food = Math.random() < 0.4 ? want : FOODS[Math.floor(Math.random() * FOODS.length)];
+      const el = document.createElement('div');
+      el.className = 'dish'; el.textContent = food;
+      const d = { el, food, x: belt.clientWidth + 10 };
+      el.style.left = d.x + 'px';
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); pick(d); });
+      belt.appendChild(el); dishes.push(d);
+    }
+    function remove(d) { d.el.remove(); dishes = dishes.filter(x => x !== d); }
+    function pick(d) {
+      if (!playing || !dishes.includes(d)) return;
+      if (d.food === want) {
+        score++; say('😋 ありがとう！', 'good'); GameAudio.playClearFanfare(); remove(d); newWant();
+      } else {
+        score = Math.max(0, score - 1); say('🙅 ちがうよ！', 'bad'); GameAudio.playFailBuzz(); remove(d);
+      }
+      $('score').textContent = score;
+    }
+    function move() {
+      const speed = 3 + (GAME_SEC - timeLeft) * 0.08;
+      for (const d of dishes.slice()) { d.x -= speed; d.el.style.left = d.x + 'px'; if (d.x < -80) remove(d); }
+    }
+
+    function end() {
+      playing = false; clearInterval(moveTimer); clearInterval(spawnTimer); clearInterval(clockTimer);
+      GameAudio.stopBGM(); GameAudio.playClearFanfare();
+      $('endText').textContent = `${score}ポイント！`;
+      $('endOverlay').classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'sushi-belt', score, higherIsBetter: true, unit: 'ポイント', title: '🍣 おすしやさん ランキング' });
+    }
+    function start() {
+      clearInterval(moveTimer); clearInterval(spawnTimer); clearInterval(clockTimer);
+      dishes.forEach(d => d.el.remove()); dishes = [];
+      score = 0; timeLeft = GAME_SEC; $('score').textContent = '0'; $('time').textContent = GAME_SEC;
+      $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
+      playing = true; newWant(); GameAudio.playBGM();
+      spawn();
+      moveTimer = setInterval(move, 30);
+      spawnTimer = setInterval(spawn, 750);
+      clockTimer = setInterval(() => { timeLeft--; $('time').textContent = timeLeft; if (timeLeft <= 0) end(); }, 1000);
+    }
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
+  </script>
+</body>
+</html>

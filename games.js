@@ -574,4 +574,12 @@ const GAMES = [
     path: 'games/steak-cut/index.html',
     desc: 'れんしゅうで くろい てんを なぞって、ほんばんは おなじ ところを きろう！どれくらい あってるか パーセントで わかるよ。',
   },
+  {
+    id: 'sushi-belt',
+    title: 'そうすけの おすしやさん',
+    emoji: '🍣',
+    color: '#ff7043',
+    path: 'games/sushi-belt/index.html',
+    desc: 'ながれてくる おさらから、おきゃくさんが ほしい ものを タップ！はやく ただしく とろう。',
+  },
 ];
