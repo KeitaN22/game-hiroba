@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの さかなつり</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #8EC5FC 0%, #E0F7FA 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 460px; }
+
+  .hud {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; font-size: 1.05rem; font-weight: bold;
+    background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px; margin-bottom: 10px;
+  }
+  .msg { text-align: center; font-size: 1.2rem; font-weight: bold; min-height: 30px; margin-bottom: 8px; color: #1a4a6b; }
+  .msg.bite { color: #E53935; font-size: 1.5rem; animation: biteShake 0.15s linear infinite; }
+  @keyframes biteShake { 0%,100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+
+  .pond {
+    position: relative; height: 330px; border-radius: 24px; overflow: hidden;
+    background: linear-gradient(180deg, #bfe9ff 0%, #bfe9ff 22%, #4aa3df 22%, #1b6fae 100%);
+    box-shadow: 0 8px 0 rgba(0,0,0,0.2), 0 12px 24px rgba(0,0,0,0.25);
+  }
+  .person { position: absolute; left: 12%; top: 3%; font-size: 3rem; }
+  .line { position: absolute; left: calc(12% + 38px); top: 8%; width: 3px; background: #fff; transform-origin: top; height: 0; transition: height 0.25s ease-out; }
+  .bobber { position: absolute; left: 50%; top: 24%; font-size: 1.8rem; transform: translateX(-50%); opacity: 0; transition: opacity 0.2s ease; }
+  .bobber.on { opacity: 1; animation: bob 1.2s ease-in-out infinite; }
+  .bobber.dip { animation: dip 0.18s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { margin-top: 0; } 50% { margin-top: 4px; } }
+  @keyframes dip { 0%,100% { margin-top: 0; } 50% { margin-top: 18px; } }
+  .swimmer { position: absolute; font-size: 1.6rem; opacity: 0.35; transition: left 4s linear; }
+  .catch-pop { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%) scale(0.4); font-size: 3.6rem; opacity: 0; pointer-events: none; }
+  .catch-pop.show { animation: catchPop 1.1s ease-out forwards; }
+  @keyframes catchPop { 0% { opacity: 0; transform: translate(-50%, -30%) scale(0.4); } 25% { opacity: 1; transform: translate(-50%, -90%) scale(1.3); } 80% { opacity: 1; transform: translate(-50%, -100%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -110%) scale(1); } }
+
+  .cast-wrap { display: flex; justify-content: center; margin-top: 14px; }
+  .cast-btn {
+    font-size: 1.4rem; font-weight: bold; padding: 20px 60px; border: none; border-radius: 999px; background: #FF9A56; color: #fff;
+    cursor: pointer; box-shadow: 0 6px 0 #c96e2e; touch-action: manipulation; user-select: none;
+  }
+  .cast-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #c96e2e; }
+  .cast-btn.hook { background: #E53935; box-shadow: 0 6px 0 #9c1d1a; }
+  .cast-btn:disabled { opacity: 0.5; }
+
+  .bag { margin-top: 12px; text-align: center; background: rgba(255,255,255,0.8); border-radius: 14px; padding: 8px; font-size: 1.4rem; min-height: 28px; word-break: break-all; }
+
+  .overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.8); border-radius: 24px;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box;
+  }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+  <h1 class="game-title">🎣 そうすけの さかなつり</h1>
+
+  <div class="hud">
+    <span>⭐ ポイント <span id="scoreDisplay">0</span></span>
+    <span>⏱️ のこり <span id="timeDisplay">45</span> びょう</span>
+  </div>
+  <div class="msg" id="msg">&nbsp;</div>
+
+  <div class="stage-wrap">
+    <div class="pond" id="pond">
+      <span class="person">🧑‍🌾</span>
+      <div class="line" id="line"></div>
+      <span class="bobber" id="bobber">🔴</span>
+      <span class="catch-pop" id="catchPop"></span>
+    </div>
+
+    <div class="cast-wrap"><button class="cast-btn" id="castBtn" disabled>🎣 つる！</button></div>
+    <div class="bag" id="bag">&nbsp;</div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🎣 さかなつり</h2>
+      <p>
+        「つる！」を おして ウキを なげよう。<br>
+        ウキが「ピクッ！」と しずんだ しゅんかんに、もういちど おすと つれるよ！<br>
+        はやすぎても おそすぎても にげちゃう。45びょうで いくつ つれるかな？<br>
+        🐟+1　🐠+2　🐡+3　🦈+5　📦+4　🥾−1
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+
+    <div class="overlay hide" id="endOverlay">
+      <h2>⏰ しゅうりょう！</h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=2"></script>
+  <script>
+    const muteBtn = document.getElementById('muteBtn');
+    muteBtn.addEventListener('click', () => {
+      const isMuted = GameAudio.toggleMute();
+      muteBtn.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    const GAME_SEC = 45, BITE_WINDOW_MS = 900;
+    const LOOT = [
+      { e: '🐟', pts: 1, w: 50 }, { e: '🐠', pts: 2, w: 25 }, { e: '🐡', pts: 3, w: 12 },
+      { e: '🦈', pts: 5, w: 4 }, { e: '📦', pts: 4, w: 3 }, { e: '🥾', pts: -1, w: 6 },
+    ];
+
+    const pondEl = document.getElementById('pond');
+    const lineEl = document.getElementById('line');
+    const bobberEl = document.getElementById('bobber');
+    const catchPopEl = document.getElementById('catchPop');
+    const msgEl = document.getElementById('msg');
+    const castBtn = document.getElementById('castBtn');
+    const bagEl = document.getElementById('bag');
+    const scoreEl = document.getElementById('scoreDisplay');
+    const timeEl = document.getElementById('timeDisplay');
+    const startOverlay = document.getElementById('startOverlay');
+    const endOverlay = document.getElementById('endOverlay');
+    const endTextEl = document.getElementById('endText');
+
+    let playing = false, state = 'idle';       // idle | waiting | bite | cooldown
+    let score = 0, timeLeft = GAME_SEC, bag = [];
+    let biteTimer = null, missTimer = null, cdTimer = null, clockTimer = null;
+
+    // さかなの かげ（かざり）
+    const swimmers = [];
+    for (let i = 0; i < 5; i++) {
+      const s = document.createElement('span');
+      s.className = 'swimmer'; s.textContent = '🐟';
+      s.style.top = (40 + Math.random() * 50) + '%';
+      s.style.left = (Math.random() * 90) + '%';
+      pondEl.appendChild(s); swimmers.push(s);
+    }
+    setInterval(() => swimmers.forEach(s => { s.style.left = (5 + Math.random() * 85) + '%'; }), 4000);
+
+    function say(t, bite) { msgEl.textContent = t; msgEl.className = 'msg' + (bite ? ' bite' : ''); }
+    function lineTo(on) { lineEl.style.height = on ? '45%' : '0'; }
+    function clearTimers() { clearTimeout(biteTimer); clearTimeout(missTimer); clearTimeout(cdTimer); }
+
+    function pickLoot() {
+      const total = LOOT.reduce((s, l) => s + l.w, 0);
+      let r = Math.random() * total;
+      for (const l of LOOT) { if ((r -= l.w) <= 0) return l; }
+      return LOOT[0];
+    }
+
+    function resetToIdle() {
+      state = 'idle';
+      bobberEl.className = 'bobber';
+      lineTo(false);
+      castBtn.textContent = '🎣 つる！'; castBtn.classList.remove('hook');
+      castBtn.disabled = !playing;
+    }
+
+    function cast() {
+      state = 'waiting';
+      lineTo(true);
+      bobberEl.className = 'bobber on';
+      castBtn.textContent = '🎣 ひく！'; castBtn.classList.add('hook');
+      say('ウキを みて… まってね…');
+      GameAudio.playClickTick();
+      biteTimer = setTimeout(() => {
+        if (state !== 'waiting' || !playing) return;
+        state = 'bite';
+        bobberEl.className = 'bobber on dip';
+        say('ピクッ！ いまだ！', true);
+        GameAudio.playFailBuzz();
+        missTimer = setTimeout(() => {
+          if (state !== 'bite') return;
+          say('😢 にげられちゃった…');
+          fail();
+        }, BITE_WINDOW_MS);
+      }, 1200 + Math.random() * 2200);
+    }
+
+    function fail() {
+      state = 'cooldown';
+      clearTimeout(biteTimer); clearTimeout(missTimer);
+      bobberEl.className = 'bobber'; lineTo(false);
+      castBtn.disabled = true;
+      cdTimer = setTimeout(resetToIdle, 700);
+    }
+
+    function hook() {
+      if (state === 'waiting') {            // はやすぎ
+        say('⚠️ はやすぎ！ ピクッと するまで まってね');
+        GameAudio.playFailBuzz();
+        fail();
+        return;
+      }
+      if (state === 'bite') {               // せいこう
+        clearTimeout(missTimer);
+        const loot = pickLoot();
+        score = Math.max(0, score + loot.pts); scoreEl.textContent = score;
+        bag.push(loot.e); bagEl.textContent = bag.slice(-14).join(' ');
+        catchPopEl.textContent = loot.e;
+        catchPopEl.classList.remove('show'); void catchPopEl.offsetWidth; catchPopEl.classList.add('show');
+        say(loot.pts > 0 ? `🎉 ${loot.e} ゲット！ +${loot.pts}` : `${loot.e} くつだった… ${loot.pts}`);
+        if (loot.pts > 0) GameAudio.playClearFanfare(); else GameAudio.playFailBuzz();
+        fail();
+      }
+    }
+
+    function press() {
+      if (!playing) return;
+      if (state === 'idle') cast();
+      else if (state === 'waiting' || state === 'bite') hook();
+    }
+
+    function end() {
+      playing = false; clearTimers(); clearInterval(clockTimer);
+      castBtn.disabled = true; bobberEl.className = 'bobber'; lineTo(false);
+      GameAudio.stopBGM(); GameAudio.playClearFanfare();
+      endTextEl.textContent = `45びょうで ${bag.length}こ つって ${score}ポイント！`;
+      endOverlay.classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'sakana-tsuri', score, higherIsBetter: true, unit: 'ポイント', title: '🎣 さかなつり ランキング' });
+    }
+
+    function start() {
+      clearTimers();
+      score = 0; timeLeft = GAME_SEC; bag = [];
+      scoreEl.textContent = '0'; timeEl.textContent = GAME_SEC; bagEl.innerHTML = '&nbsp;';
+      startOverlay.classList.add('hide'); endOverlay.classList.add('hide');
+      playing = true; resetToIdle();
+      say('「つる！」を おしてね');
+      GameAudio.playBGM();
+      clearInterval(clockTimer);
+      clockTimer = setInterval(() => { timeLeft--; timeEl.textContent = timeLeft; if (timeLeft <= 0) end(); }, 1000);
+    }
+
+    castBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+    window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); press(); } });
+    document.getElementById('startBtn').addEventListener('click', start);
+    document.getElementById('retryBtn').addEventListener('click', start);
+  </script>
+</body>
+</html>

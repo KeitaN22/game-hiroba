@@ -542,4 +542,12 @@ const GAMES = [
     path: 'games/suika-wari/index.html',
     desc: 'めかくしで すいかを さがそう！ともだちの ヒントを きいて うごいて、🔨で たたいて わろう。',
   },
+  {
+    id: 'sakana-tsuri',
+    title: 'そうすけの さかなつり',
+    emoji: '🎣',
+    color: '#4aa3df',
+    path: 'games/sakana-tsuri/index.html',
+    desc: 'ウキが ピクッと しずんだ しゅんかんに ひこう！おおきな さかなや たからばこを つって、ポイントを ためよう。',
+  },
 ];
