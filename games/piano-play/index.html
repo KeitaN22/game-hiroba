@@ -32,6 +32,14 @@
     padding: 8px 16px; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,0.2);
   }
   .inst-btn.sel { background: #B8F0B8; box-shadow: 0 0 0 3px #43A047, 0 3px 0 rgba(0,0,0,0.2); }
+  .perc-row { display: flex; justify-content: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+  .perc-btn {
+    border: none; border-radius: 16px; background: #FFE58A; color: #5a3a00; font-weight: bold; font-size: 1.05rem;
+    padding: 16px 22px; cursor: pointer; user-select: none; touch-action: manipulation;
+    box-shadow: 0 6px 0 #d9a900; display: flex; align-items: center; gap: 8px;
+  }
+  .perc-btn .kl { font-size: 0.8rem; background: #333; color: #fff; border-radius: 6px; padding: 2px 8px; }
+  .perc-btn.down { transform: translateY(5px); box-shadow: 0 1px 0 #d9a900; background: #FFD166; }
   .keys { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
   .key {
     border: none; border-radius: 0 0 16px 16px; background: #fff; color: #333; cursor: pointer; user-select: none;
@@ -80,9 +88,13 @@
   <div class="inst-row" id="instRow"></div>
 
   <div class="stage-wrap">
-    <div class="msg" id="msg">キーボードの E R T Y U I O P を おしてみよう！</div>
+    <div class="msg" id="msg">キーボードの E R T Y U I O P を おしてみよう！（Z＝シンバル、X＝カスタネット）</div>
     <div class="song-row" id="songRow"></div>
     <div class="keys" id="keys"></div>
+    <div class="perc-row">
+      <button class="perc-btn" id="cymbalBtn">🥁 シンバル <span class="kl">Z</span></button>
+      <button class="perc-btn" id="castaBtn">🪘 カスタネット <span class="kl">X</span></button>
+    </div>
 
     <div class="overlay hide" id="endOverlay">
       <h2>🎉 えんそう せいこう！</h2>
@@ -157,6 +169,73 @@
       });
     }
 
+    // ---- うちもの：シンバル・カスタネット（ノイズで つくる）----
+    function noiseSource(c, dur) {
+      const len = Math.max(1, Math.floor(c.sampleRate * dur));
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const s = c.createBufferSource(); s.buffer = buf; return s;
+    }
+    function cymbalNow(c) {
+      const t = c.currentTime;
+      const n = noiseSource(c, 1.6);
+      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6500;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.55, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+      n.connect(hp); hp.connect(g); g.connect(c.destination);
+      n.start(t); n.stop(t + 1.6);
+      // きんぞくの ひびき
+      [3100, 4350, 5800].forEach(f => {
+        const o = c.createOscillator(), og = c.createGain();
+        o.type = 'square'; o.frequency.value = f;
+        og.gain.setValueAtTime(0.0001, t);
+        og.gain.exponentialRampToValueAtTime(0.05, t + 0.005);
+        og.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+        o.connect(og); og.connect(c.destination);
+        o.start(t); o.stop(t + 0.95);
+      });
+    }
+    function castaNow(c) {
+      const base = c.currentTime;
+      [0, 0.075].forEach(off => {
+        const t = base + off;
+        const n = noiseSource(c, 0.12);
+        const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2200; bp.Q.value = 1.4;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(1.0, t + 0.002);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+        n.connect(bp); bp.connect(g); g.connect(c.destination);
+        n.start(t); n.stop(t + 0.12);
+        const o = c.createOscillator(), og = c.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(950, t); o.frequency.exponentialRampToValueAtTime(500, t + 0.05);
+        og.gain.setValueAtTime(0.0001, t);
+        og.gain.exponentialRampToValueAtTime(0.35, t + 0.002);
+        og.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+        o.connect(og); og.connect(c.destination);
+        o.start(t); o.stop(t + 0.08);
+      });
+    }
+    function playPerc(kind) {
+      if (muted) return;
+      const c = getCtx(); if (!c) return;
+      const go = () => (kind === 'cymbal' ? cymbalNow(c) : castaNow(c));
+      if (c.state === 'suspended') c.resume().then(go); else go();
+    }
+    const cymbalBtn = document.getElementById('cymbalBtn');
+    const castaBtn = document.getElementById('castaBtn');
+    function hitPerc(kind) {
+      const btn = kind === 'cymbal' ? cymbalBtn : castaBtn;
+      btn.classList.add('down'); setTimeout(() => btn.classList.remove('down'), 140);
+      playPerc(kind);
+      count++; countEl.textContent = count;
+    }
+    cymbalBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); hitPerc('cymbal'); });
+    castaBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); hitPerc('casta'); });
+
     const instRowEl = document.getElementById('instRow');
     function renderInst() {
       instRowEl.innerHTML = '';
@@ -226,6 +305,8 @@
     const CODE_TO_INDEX = { KeyE: 0, KeyR: 1, KeyT: 2, KeyY: 3, KeyU: 4, KeyI: 5, KeyO: 6, KeyP: 7, BracketLeft: 8, BracketRight: 9 };
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === 'KeyZ') { e.preventDefault(); hitPerc('cymbal'); return; }   // Z = シンバル
+      if (e.code === 'KeyX') { e.preventDefault(); hitPerc('casta'); return; }    // X = カスタネット
       let idx = CODE_TO_INDEX[e.code];
       if (idx === undefined) idx = keyIndex((e.key || '').toLowerCase());
       if (idx >= 0) { e.preventDefault(); press(idx); }
