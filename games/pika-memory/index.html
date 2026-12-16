@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの ピカピカ おぼえて</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #2b2b44 0%, #6B4A8E 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 440px; }
+
+  .hud {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; font-size: 1.05rem; font-weight: bold;
+    background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px 18px; margin-bottom: 12px;
+  }
+  .status { text-align: center; color: #fff; font-size: 1.2rem; font-weight: bold; min-height: 32px; margin-bottom: 12px; text-shadow: 1px 1px 0 #000; }
+
+  .board { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .pad {
+    aspect-ratio: 1; border: none; border-radius: 28px; font-size: 4rem; cursor: pointer; user-select: none;
+    touch-action: manipulation; opacity: 0.55; transition: transform 0.08s ease, opacity 0.08s ease, box-shadow 0.08s ease;
+    box-shadow: 0 8px 0 rgba(0,0,0,0.35);
+  }
+  .pad.p0 { background: #E53935; }
+  .pad.p1 { background: #1E88E5; }
+  .pad.p2 { background: #43A047; }
+  .pad.p3 { background: #FDD835; }
+  .pad.lit { opacity: 1; transform: scale(1.06); box-shadow: 0 0 36px 10px rgba(255,255,255,0.85); }
+  .pad:disabled { cursor: default; }
+  .pad.shake { animation: padShake 0.35s ease-out; }
+  @keyframes padShake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+
+  .overlay {
+    position: absolute; inset: -6px; background: rgba(0,0,0,0.82); border-radius: 30px;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box;
+  }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+  <h1 class="game-title">✨ そうすけの ピカピカ おぼえて</h1>
+
+  <div class="hud">
+    <span>🔢 ラウンド <span id="roundDisplay">0</span></span>
+    <span>🏆 クリアした かず <span id="scoreDisplay">0</span></span>
+  </div>
+  <div class="status" id="status">&nbsp;</div>
+
+  <div class="stage-wrap">
+    <div class="board" id="board"></div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>✨ ピカピカ おぼえて</h2>
+      <p>
+        どうぶつが ピカピカ ひかる じゅんばんを よく みて、おぼえよう！<br>
+        おわったら、おなじ じゅんばんで タップしてね。<br>
+        1かい ごとに 1つずつ ながく なるよ。どこまで おぼえられるかな？
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+
+    <div class="overlay hide" id="endOverlay">
+      <h2>💥 まちがえちゃった！</h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=2"></script>
+  <script>
+    const muteBtn = document.getElementById('muteBtn');
+    muteBtn.addEventListener('click', () => {
+      const isMuted = GameAudio.toggleMute();
+      muteBtn.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    const ANIMALS = ['🐶', '🐱', '🐰', '🐻'];
+    const TIERS = [0, 6, 12, 18];     // それぞれ ちがう たかさの おと
+
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+    const roundEl = document.getElementById('roundDisplay');
+    const scoreEl = document.getElementById('scoreDisplay');
+    const startOverlay = document.getElementById('startOverlay');
+    const endOverlay = document.getElementById('endOverlay');
+    const endTextEl = document.getElementById('endText');
+
+    let seq = [], inputIdx = 0, accepting = false, running = false, cleared = 0;
+    const timers = [];
+    const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
+    function clearTimers() { timers.forEach(clearTimeout); timers.length = 0; }
+
+    const pads = ANIMALS.map((a, i) => {
+      const b = document.createElement('button');
+      b.className = 'pad p' + i;
+      b.textContent = a;
+      b.addEventListener('click', () => onTap(i));
+      boardEl.appendChild(b);
+      return b;
+    });
+
+    function setPadsEnabled(on) { pads.forEach(p => { p.disabled = !on; }); }
+
+    function light(i, ms) {
+      GameAudio.playFruitMerge(TIERS[i]);
+      pads[i].classList.add('lit');
+      later(() => pads[i].classList.remove('lit'), ms);
+    }
+
+    function playSequence() {
+      accepting = false;
+      setPadsEnabled(false);
+      inputIdx = 0;
+      statusEl.textContent = '👀 よく みてね…';
+      roundEl.textContent = seq.length;
+      const gap = Math.max(380, 750 - seq.length * 25);
+      seq.forEach((idx, n) => later(() => light(idx, Math.floor(gap * 0.6)), 700 + n * gap));
+      later(() => {
+        accepting = true;
+        setPadsEnabled(true);
+        statusEl.textContent = '👆 こんどは きみの ばん！';
+      }, 700 + seq.length * gap + 100);
+    }
+
+    function nextRound() {
+      seq.push(Math.floor(Math.random() * 4));
+      playSequence();
+    }
+
+    function onTap(i) {
+      if (!running || !accepting) return;
+      if (i !== seq[inputIdx]) { gameOver(i); return; }
+      light(i, 220);
+      inputIdx++;
+      if (inputIdx >= seq.length) {
+        accepting = false;
+        setPadsEnabled(false);
+        cleared = seq.length;
+        scoreEl.textContent = cleared;
+        statusEl.textContent = '🎉 せいかい！ つぎは もっと ながいよ';
+        GameAudio.playClearFanfare();
+        later(nextRound, 1100);
+      }
+    }
+
+    function gameOver(wrongIdx) {
+      running = false; accepting = false;
+      setPadsEnabled(false);
+      clearTimers();
+      pads[wrongIdx].classList.remove('shake'); void pads[wrongIdx].offsetWidth; pads[wrongIdx].classList.add('shake');
+      GameAudio.playFailBuzz();
+      statusEl.textContent = '😢 ざんねん…';
+      endTextEl.textContent = cleared > 0
+        ? `${cleared}こ ぶんの じゅんばんを おぼえられたよ！`
+        : 'こんどは ぜったい おぼえられるよ！';
+      later(() => {
+        endOverlay.classList.remove('hide');
+        Leaderboard.showRankFlow({ gameId: 'pika-memory', score: cleared, higherIsBetter: true, unit: 'こ', title: '✨ ピカピカ おぼえて ランキング' });
+      }, 700);
+    }
+
+    function startGame() {
+      clearTimers();
+      seq = []; cleared = 0; running = true;
+      scoreEl.textContent = '0'; roundEl.textContent = '0';
+      startOverlay.classList.add('hide'); endOverlay.classList.add('hide');
+      GameAudio.playClickTick();
+      nextRound();
+    }
+
+    setPadsEnabled(false);
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('retryBtn').addEventListener('click', startGame);
+  </script>
+</body>
+</html>
