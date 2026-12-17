@@ -598,4 +598,12 @@ const GAMES = [
     path: 'games/santa-gift/index.html',
     desc: 'サンタさんを うごかして、おちてくる プレゼントを キャッチ！いしには きをつけてね。',
   },
+  {
+    id: 'snow-tower',
+    title: 'そうすけの ゆきのタワー',
+    emoji: '⛄',
+    color: '#64b5f6',
+    path: 'games/snow-tower/index.html',
+    desc: 'うごく ゆきの ブロックを ぴったり のせて、タワーを たかく つもう！',
+  },
 ];
