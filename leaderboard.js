@@ -4,7 +4,7 @@
     if (window.Hero) { resolve(); return; }
     try {
       const s = document.createElement('script');
-      s.src = document.currentScript.src.replace(/leaderboard\.js.*$/, 'hero.js?v=1');
+      s.src = document.currentScript.src.replace(/leaderboard\.js.*$/, 'hero.js?v=2');
       s.onload = resolve; s.onerror = resolve;
       document.head.appendChild(s);
     } catch (e) { resolve(); }
@@ -102,7 +102,7 @@
   // ゲームの クリアごとに よぶ。3いに はいったら なまえを きいて とうろくする。
   function showRankFlow({ gameId, score, higherIsBetter, unit, title }) {
     injectCss();
-    heroReady.then(() => { try { if (window.Hero) window.Hero.award({ gameId, score, higherIsBetter }); } catch (e) {} });
+    heroReady.then(() => { try { if (window.Hero) window.Hero.award({ gameId, score, higherIsBetter, unit }); } catch (e) {} });
     return new Promise(async (resolve) => {
       const overlay = document.createElement('div');
       overlay.className = 'lb-overlay';

@@ -18,15 +18,14 @@
   .world { position: absolute; left: 0; top: 0; background: #cfd8dc; transition: transform 0.14s linear; }
   .shop { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 12px; color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,0.3); overflow: hidden; }
   .shop::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18px; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.85) 0 10px, rgba(220,40,40,0.85) 10px 20px); }
-  .shop .em { font-size: 2.2rem; margin-top: 14px; line-height: 1; }
-  .shop .no { font-size: 0.7rem; font-weight: bold; background: rgba(0,0,0,0.4); border-radius: 8px; padding: 0 6px; margin-top: 3px; }
+  .shop .em { font-size: 2rem; margin-top: 8px; margin-bottom: 14px; line-height: 1; }
+  .shop .nm { position: absolute; left: 0; right: 0; bottom: 0; font-size: 0.6rem; font-weight: bold; line-height: 1.15; text-align: center; background: rgba(0,0,0,0.6); padding: 2px 2px 3px; min-height: 2.1em; display: flex; align-items: center; justify-content: center; }
+  .shop .no { position: absolute; top: 19px; left: 3px; font-size: 0.65rem; font-weight: bold; background: rgba(0,0,0,0.5); border-radius: 8px; padding: 0 5px; z-index: 2; }
   .shop.locked { filter: grayscale(0.8); opacity: 0.8; }
-  .shop .star { position: absolute; right: 3px; bottom: 2px; font-size: 0.8rem; }
+  .shop .star { position: absolute; right: 3px; top: 19px; font-size: 0.8rem; }
   .shop.special { border: 4px solid #ffd600; }
   .player { position: absolute; display: flex; align-items: center; justify-content: center; transition: transform 0.14s linear; z-index: 5; }
-  .player .pf { font-size: 2.1rem; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 3px 6px rgba(0,0,0,0.4); }
-  .player .pw { position: absolute; right: -4px; bottom: -4px; font-size: 1.1rem; }
-  .prompt { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 6px 10px; background: #fff8e1; font-weight: bold; color: #5a3a00; }
+      .prompt { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 6px 10px; background: #fff8e1; font-weight: bold; color: #5a3a00; }
   .prompt button { font-size: 1.05rem; font-weight: bold; padding: 9px 22px; border: none; border-radius: 999px; background: #FF9A56; color: #fff; box-shadow: 0 4px 0 #c96e2e; cursor: pointer; }
   .prompt button:disabled { opacity: 0.4; }
   .dpad { display: grid; grid-template-columns: repeat(3, 64px); gap: 6px; justify-content: center; padding: 8px 0 12px; background: #2e7d32; }
@@ -50,19 +49,19 @@
   </div>
 
   <script src="games.js?v=113"></script>
-  <script src="hero.js?v=1"></script>
+  <script src="hero.js?v=2"></script>
   <script>
     const $ = (id) => document.getElementById(id);
-    const T = 88, COLS = 11, PER_ROW = 5;
+    const T = 96, COLS = 11, PER_ROW = 5;
     const MONEY_KEY = 'soutaMoneyCount', SNACK_KEY = 'soutaSnackCount', POS_KEY = 'soutaTownPos';
     const money = () => parseInt(localStorage.getItem(MONEY_KEY) || '0', 10);
 
     const SPECIALS = [
-      { kind: 'weapon', emoji: '⚔️', title: 'ぶきや', color: '#8d6e63' },
-      { kind: 'armor', emoji: '🛡️', title: 'ぼうぐや', color: '#607d8b' },
-      { kind: 'house', emoji: '🏠', title: 'キャラの いえ（キャラを つくる）', color: '#e57373' },
-      { kind: 'atm', emoji: '🏧', title: 'ATM（おかね +20）', color: '#43a047' },
-      { kind: 'advent', emoji: '🎄', title: 'アドベントカレンダー', color: '#00796b' },
+      { kind: 'weapon', emoji: '⚔️', title: 'ぶきや', short: 'ぶきや', color: '#8d6e63' },
+      { kind: 'armor', emoji: '🛡️', title: 'ぼうぐや', short: 'ぼうぐや', color: '#607d8b' },
+      { kind: 'house', emoji: '🏠', title: 'キャラの いえ（キャラを つくる）', short: 'キャラのいえ', color: '#e57373' },
+      { kind: 'atm', emoji: '🏧', title: 'ATM（おかね +20）', short: 'ATM', color: '#43a047' },
+      { kind: 'advent', emoji: '🎄', title: 'アドベントカレンダー', short: 'アドベント', color: '#00796b' },
     ];
 
     const shops = {}; // "x,y" -> shop
@@ -80,16 +79,16 @@
       el.className = 'shop' + (s.game ? '' : ' special') + (locked ? ' locked' : '');
       el.style.left = x * T + 6 + 'px'; el.style.top = y * T + 6 + 'px'; el.style.width = T - 12 + 'px'; el.style.height = T - 12 + 'px';
       el.style.background = s.color;
-      el.innerHTML = `<div class="em">${locked ? '🔒' : s.emoji}</div>${s.game ? `<div class="no">${s.no}</div>` : ''}${s.game && bests[s.game.id] !== undefined ? '<div class="star">⭐</div>' : ''}`;
+      el.innerHTML = `<div class="em">${locked ? '🔒' : s.emoji}</div>${s.game ? `<div class="no">${s.no}</div>` : ''}<div class="nm">${s.short}</div>${s.game && bests[s.game.id] !== undefined ? '<div class="star">⭐</div>' : ''}`;
       world.appendChild(el);
     }
     SPECIALS.forEach((s, i) => addShop(1 + 2 * i, 1, s));
-    GAMES.forEach((g, i) => addShop(1 + 2 * (i % PER_ROW), 3 + 2 * Math.floor(i / PER_ROW), { game: g, emoji: g.emoji, color: g.color, no: i + 1, title: g.title }));
+    GAMES.forEach((g, i) => addShop(1 + 2 * (i % PER_ROW), 3 + 2 * Math.floor(i / PER_ROW), { game: g, emoji: g.emoji, color: g.color, no: i + 1, title: g.title, short: g.title.replace(/^そうすけの\s*/, '') }));
 
     // プレイヤー
     const player = document.createElement('div'); player.className = 'player';
     player.style.width = T + 'px'; player.style.height = T + 'px';
-    player.innerHTML = '<div class="pf"></div><div class="pw"></div>';
+    player.innerHTML = '';
     world.appendChild(player);
     let pos = { x: 5, y: 2 };
     try { const p = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); if (p && p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < ROWS && !shops[p.x + ',' + p.y]) pos = p; } catch (e) {}
@@ -98,11 +97,10 @@
     function refreshHud() {
       const s = Hero.stats(), h = s.hero;
       $('face').textContent = h.avatar; $('face').style.background = h.color;
-      $('stText').textContent = `${h.created ? h.name : 'ソウスケ'}　Lv${s.level}　${s.weapon.emoji}${s.armor.emoji}　⚔️${s.atk} 🛡️${s.def}`;
+      $('stText').textContent = `${h.created ? h.name : 'ソウスケ'}　Lv${s.level}　⚔️${s.atk} 🛡️${s.def}`;
       $('xpBar').style.width = Math.min(100, Math.round(100 * s.into / s.need)) + '%';
       $('money').textContent = '💰 ' + money();
-      const pf = player.querySelector('.pf'); pf.textContent = h.avatar; pf.style.background = h.color;
-      player.querySelector('.pw').textContent = s.weapon.emoji;
+      player.innerHTML = Hero.figure(15);
     }
 
     function camera() {
@@ -152,8 +150,7 @@
         if (g.unlockPrice && money() < g.unlockPrice) return;
         localStorage.setItem(SNACK_KEY, String(parseInt(localStorage.getItem(SNACK_KEY) || '0', 10) + 1));
         localStorage.setItem(MONEY_KEY, String(money() + 5));
-        Hero.participate(g.id);
-        setTimeout(() => { location.href = g.path; }, Hero.NO_SCORE.includes(g.id) ? 900 : 0);
+        location.href = g.path;
         return;
       }
       if (s.kind === 'weapon' || s.kind === 'armor') Hero.openShop(s.kind, refreshHud);
