@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>ソウスケの まち</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Hiragino Maru Gothic ProN", "Meiryo", sans-serif; background: #8bc34a; overscroll-behavior: none; user-select: none; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; background: #2e7d32; color: #fff; }
+  .top a, .top button { font-size: 0.9rem; font-weight: bold; border: none; border-radius: 999px; padding: 7px 12px; background: #fff; color: #2e7d32; text-decoration: none; cursor: pointer; }
+  .face { font-size: 1.6rem; border-radius: 12px; padding: 0 6px; }
+  .st { flex: 1; min-width: 160px; font-size: 0.85rem; font-weight: bold; }
+  .bar { height: 10px; background: rgba(255,255,255,0.35); border-radius: 6px; overflow: hidden; margin-top: 3px; }
+  .bar > div { height: 100%; background: #ffeb3b; }
+  .view { position: relative; width: 100%; height: calc(100vh - 210px); min-height: 280px; overflow: hidden; background: #8bc34a; touch-action: none; }
+  .world { position: absolute; left: 0; top: 0; background: #cfd8dc; transition: transform 0.14s linear; }
+  .shop { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 12px; color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,0.3); overflow: hidden; }
+  .shop::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18px; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.85) 0 10px, rgba(220,40,40,0.85) 10px 20px); }
+  .shop .em { font-size: 2.2rem; margin-top: 14px; line-height: 1; }
+  .shop .no { font-size: 0.7rem; font-weight: bold; background: rgba(0,0,0,0.4); border-radius: 8px; padding: 0 6px; margin-top: 3px; }
+  .shop.locked { filter: grayscale(0.8); opacity: 0.8; }
+  .shop .star { position: absolute; right: 3px; bottom: 2px; font-size: 0.8rem; }
+  .shop.special { border: 4px solid #ffd600; }
+  .player { position: absolute; display: flex; align-items: center; justify-content: center; transition: transform 0.14s linear; z-index: 5; }
+  .player .pf { font-size: 2.1rem; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 3px 6px rgba(0,0,0,0.4); }
+  .player .pw { position: absolute; right: -4px; bottom: -4px; font-size: 1.1rem; }
+  .prompt { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 6px 10px; background: #fff8e1; font-weight: bold; color: #5a3a00; }
+  .prompt button { font-size: 1.05rem; font-weight: bold; padding: 9px 22px; border: none; border-radius: 999px; background: #FF9A56; color: #fff; box-shadow: 0 4px 0 #c96e2e; cursor: pointer; }
+  .prompt button:disabled { opacity: 0.4; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 64px); gap: 6px; justify-content: center; padding: 8px 0 12px; background: #2e7d32; }
+  .dpad button { height: 52px; font-size: 1.6rem; border: none; border-radius: 14px; background: #fff; box-shadow: 0 4px 0 #9e9e9e; cursor: pointer; touch-action: none; }
+  .dpad button:active { transform: translateY(3px); box-shadow: 0 1px 0 #9e9e9e; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <a href="index.html">🏠 ホーム</a>
+    <div class="face" id="face">🧒</div>
+    <div class="st"><span id="stText"></span><div class="bar"><div id="xpBar"></div></div></div>
+    <span id="money">💰 0</span>
+    <button id="charBtn">✏️ キャラ</button>
+  </div>
+  <div class="view" id="view"><div class="world" id="world"></div></div>
+  <div class="prompt" id="prompt"><span id="promptText">やじるしで あるいて、おみせに ちかづこう！</span><button id="enterBtn" disabled>はいる</button></div>
+  <div class="dpad">
+    <span></span><button data-d="up">⬆️</button><span></span>
+    <button data-d="left">⬅️</button><button data-d="down">⬇️</button><button data-d="right">➡️</button>
+  </div>
+
+  <script src="games.js?v=113"></script>
+  <script src="hero.js?v=1"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const T = 88, COLS = 11, PER_ROW = 5;
+    const MONEY_KEY = 'soutaMoneyCount', SNACK_KEY = 'soutaSnackCount', POS_KEY = 'soutaTownPos';
+    const money = () => parseInt(localStorage.getItem(MONEY_KEY) || '0', 10);
+
+    const SPECIALS = [
+      { kind: 'weapon', emoji: '⚔️', title: 'ぶきや', color: '#8d6e63' },
+      { kind: 'armor', emoji: '🛡️', title: 'ぼうぐや', color: '#607d8b' },
+      { kind: 'house', emoji: '🏠', title: 'キャラの いえ（キャラを つくる）', color: '#e57373' },
+      { kind: 'atm', emoji: '🏧', title: 'ATM（おかね +20）', color: '#43a047' },
+      { kind: 'advent', emoji: '🎄', title: 'アドベントカレンダー', color: '#00796b' },
+    ];
+
+    const shops = {}; // "x,y" -> shop
+    const world = $('world'), view = $('view');
+    const rowsG = Math.ceil(GAMES.length / PER_ROW);
+    const ROWS = 2 * rowsG + 3;
+    world.style.width = COLS * T + 'px'; world.style.height = ROWS * T + 'px';
+
+    let bests = {}; try { bests = JSON.parse(localStorage.getItem('soutaGameBest') || '{}'); } catch (e) {}
+
+    function addShop(x, y, s) {
+      shops[x + ',' + y] = s;
+      const el = document.createElement('div');
+      const locked = s.game && s.game.unlockPrice && money() < s.game.unlockPrice;
+      el.className = 'shop' + (s.game ? '' : ' special') + (locked ? ' locked' : '');
+      el.style.left = x * T + 6 + 'px'; el.style.top = y * T + 6 + 'px'; el.style.width = T - 12 + 'px'; el.style.height = T - 12 + 'px';
+      el.style.background = s.color;
+      el.innerHTML = `<div class="em">${locked ? '🔒' : s.emoji}</div>${s.game ? `<div class="no">${s.no}</div>` : ''}${s.game && bests[s.game.id] !== undefined ? '<div class="star">⭐</div>' : ''}`;
+      world.appendChild(el);
+    }
+    SPECIALS.forEach((s, i) => addShop(1 + 2 * i, 1, s));
+    GAMES.forEach((g, i) => addShop(1 + 2 * (i % PER_ROW), 3 + 2 * Math.floor(i / PER_ROW), { game: g, emoji: g.emoji, color: g.color, no: i + 1, title: g.title }));
+
+    // プレイヤー
+    const player = document.createElement('div'); player.className = 'player';
+    player.style.width = T + 'px'; player.style.height = T + 'px';
+    player.innerHTML = '<div class="pf"></div><div class="pw"></div>';
+    world.appendChild(player);
+    let pos = { x: 5, y: 2 };
+    try { const p = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); if (p && p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < ROWS && !shops[p.x + ',' + p.y]) pos = p; } catch (e) {}
+    let facing = 'down';
+
+    function refreshHud() {
+      const s = Hero.stats(), h = s.hero;
+      $('face').textContent = h.avatar; $('face').style.background = h.color;
+      $('stText').textContent = `${h.created ? h.name : 'ソウスケ'}　Lv${s.level}　${s.weapon.emoji}${s.armor.emoji}　⚔️${s.atk} 🛡️${s.def}`;
+      $('xpBar').style.width = Math.min(100, Math.round(100 * s.into / s.need)) + '%';
+      $('money').textContent = '💰 ' + money();
+      const pf = player.querySelector('.pf'); pf.textContent = h.avatar; pf.style.background = h.color;
+      player.querySelector('.pw').textContent = s.weapon.emoji;
+    }
+
+    function camera() {
+      const vw = view.clientWidth, vh = view.clientHeight, W = COLS * T, H = ROWS * T;
+      const px = pos.x * T + T / 2, py = pos.y * T + T / 2;
+      let cx = W <= vw ? (W - vw) / 2 : Math.max(0, Math.min(W - vw, px - vw / 2));
+      let cy = H <= vh ? (H - vh) / 2 : Math.max(0, Math.min(H - vh, py - vh / 2));
+      world.style.transform = `translate(${-cx}px, ${-cy}px)`;
+    }
+    function place() {
+      player.style.transform = `translate(${pos.x * T}px, ${pos.y * T}px)`;
+      camera();
+      localStorage.setItem(POS_KEY, JSON.stringify(pos));
+      updatePrompt();
+    }
+
+    const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+    function step(d) {
+      facing = d;
+      const [dx, dy] = DIRS[d], nx = pos.x + dx, ny = pos.y + dy;
+      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || shops[nx + ',' + ny]) { updatePrompt(); return; }
+      pos = { x: nx, y: ny }; place();
+    }
+
+    let nearby = null;
+    function updatePrompt() {
+      const order = [facing, 'down', 'up', 'left', 'right'];
+      nearby = null;
+      for (const d of order) {
+        const [dx, dy] = DIRS[d], s = shops[(pos.x + dx) + ',' + (pos.y + dy)];
+        if (s) { nearby = s; break; }
+      }
+      const btn = $('enterBtn');
+      if (!nearby) { $('promptText').textContent = 'やじるしで あるいて、おみせに ちかづこう！'; btn.disabled = true; return; }
+      btn.disabled = false;
+      if (nearby.game) {
+        const locked = nearby.game.unlockPrice && money() < nearby.game.unlockPrice;
+        $('promptText').textContent = locked ? `🔒 ロックちゅう（おかね ${nearby.game.unlockPrice} で あそべるよ）` : `${nearby.emoji} ${nearby.no}ばん ${nearby.title}`;
+        btn.disabled = !!locked; btn.textContent = 'あそぶ ▶';
+      } else { $('promptText').textContent = `${nearby.emoji} ${nearby.title}`; btn.textContent = 'はいる'; }
+    }
+
+    function enter() {
+      const s = nearby; if (!s) return;
+      if (s.game) {
+        const g = s.game;
+        if (g.unlockPrice && money() < g.unlockPrice) return;
+        localStorage.setItem(SNACK_KEY, String(parseInt(localStorage.getItem(SNACK_KEY) || '0', 10) + 1));
+        localStorage.setItem(MONEY_KEY, String(money() + 5));
+        Hero.participate(g.id);
+        setTimeout(() => { location.href = g.path; }, Hero.NO_SCORE.includes(g.id) ? 900 : 0);
+        return;
+      }
+      if (s.kind === 'weapon' || s.kind === 'armor') Hero.openShop(s.kind, refreshHud);
+      else if (s.kind === 'house') Hero.openCreator(refreshHud);
+      else if (s.kind === 'atm') { localStorage.setItem(MONEY_KEY, String(money() + 20)); Hero.toast('🏧 おかね +20！'); refreshHud(); }
+      else if (s.kind === 'advent') location.href = 'index.html?advent=1';
+    }
+
+    // そうさ
+    $('enterBtn').addEventListener('click', enter);
+    $('charBtn').addEventListener('click', () => Hero.openCreator(refreshHud));
+    let last = 0;
+    function tryStep(d) { const n = Date.now(); if (n - last < 120) return; last = n; step(d); }
+    const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
+    window.addEventListener('keydown', (e) => {
+      if (document.querySelector('.hero-modal')) return;
+      const d = KEYS[e.key];
+      if (d) { e.preventDefault(); tryStep(d); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); enter(); }
+    });
+    document.querySelectorAll('.dpad button').forEach(b => {
+      let t = null;
+      const go = () => { last = 0; step(b.dataset.d); };
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); go(); clearInterval(t); t = setInterval(go, 160); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => clearInterval(t)));
+    });
+    window.addEventListener('resize', camera);
+    window.addEventListener('pageshow', () => { refreshHud(); updatePrompt(); });
+
+    refreshHud(); place();
+  </script>
+</body>
+</html>

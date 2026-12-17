@@ -1,4 +1,15 @@
 (function () {
+  // けいけんち（hero.js）を よみこむ。ゲームが おわったとき showRankFlow から つかう。
+  const heroReady = new Promise((resolve) => {
+    if (window.Hero) { resolve(); return; }
+    try {
+      const s = document.createElement('script');
+      s.src = document.currentScript.src.replace(/leaderboard\.js.*$/, 'hero.js?v=1');
+      s.onload = resolve; s.onerror = resolve;
+      document.head.appendChild(s);
+    } catch (e) { resolve(); }
+  });
+
   const SUPABASE_URL = 'https://syjsnsvqksfjgrmswjva.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_yY2ycoZk9msMOgAFlbmntA_RpvQyPwW';
   const TABLE = 'leaderboard';
@@ -91,6 +102,7 @@
   // ゲームの クリアごとに よぶ。3いに はいったら なまえを きいて とうろくする。
   function showRankFlow({ gameId, score, higherIsBetter, unit, title }) {
     injectCss();
+    heroReady.then(() => { try { if (window.Hero) window.Hero.award({ gameId, score, higherIsBetter }); } catch (e) {} });
     return new Promise(async (resolve) => {
       const overlay = document.createElement('div');
       overlay.className = 'lb-overlay';

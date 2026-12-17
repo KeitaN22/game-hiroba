@@ -48,9 +48,40 @@
 
   <div class="unlock-toast" id="unlockToast"></div>
 
-  <div class="grid" id="grid"></div>
+  <div class="hero-card" id="heroCard"></div>
 
-  <script src="games.js?v=112"></script>
+  <div class="tiles" id="grid"></div>
+
+  <style>
+    .hero-card { max-width: 760px; margin: 0 auto 14px; background: rgba(255,255,255,0.95); border-radius: 22px; padding: 12px 16px; box-shadow: 0 5px 0 rgba(0,0,0,0.15); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: center; }
+    .hc-face { font-size: 2.6rem; padding: 6px 10px; border-radius: 16px; line-height: 1.1; }
+    .hc-info { min-width: 180px; flex: 1; }
+    .hc-name { font-weight: bold; font-size: 1.1rem; }
+    .hc-bar { height: 14px; background: #e0e0e0; border-radius: 8px; overflow: hidden; margin: 4px 0; }
+    .hc-bar > div { height: 100%; background: linear-gradient(90deg, #ffb300, #ff7043); }
+    .hc-sub { font-size: 0.85rem; color: #555; }
+    .hc-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+    .hc-btn { font-size: 0.95rem; font-weight: bold; padding: 9px 14px; border: none; border-radius: 999px; background: #FF9A56; color: #fff; box-shadow: 0 4px 0 #c96e2e; cursor: pointer; text-decoration: none; }
+    .hc-btn.town { background: #43a047; box-shadow: 0 4px 0 #2e7d32; font-size: 1.05rem; }
+    .hc-btn.pulse { animation: hcPulse 1s ease-in-out infinite; }
+    @keyframes hcPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+    .hero-card { width: 100%; }
+    .tiles { width: 100%; max-width: 1100px; margin: 0 auto; padding: 0 10px 40px; box-sizing: border-box; }
+    .tiles details { margin-bottom: 10px; background: rgba(255,255,255,0.55); border-radius: 16px; padding: 6px 10px 10px; }
+    .tiles summary { font-weight: bold; font-size: 1.05rem; cursor: pointer; padding: 6px 4px; }
+    .tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 6px; }
+    .tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 96px; padding: 6px 4px; border-radius: 14px; color: #fff; text-decoration: none; box-shadow: 0 4px 0 rgba(0,0,0,0.2); box-sizing: border-box; }
+    .tile:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.2); }
+    .tile.locked { filter: grayscale(0.8); opacity: 0.75; }
+    .tile .t-num { position: absolute; left: 4px; top: 3px; font-size: 0.7rem; font-weight: bold; background: rgba(0,0,0,0.35); border-radius: 8px; padding: 1px 6px; }
+    .tile .t-emoji { font-size: 2rem; line-height: 1.1; }
+    .tile .t-title { font-size: 0.68rem; font-weight: bold; line-height: 1.25; margin-top: 2px; text-shadow: 0 1px 2px rgba(0,0,0,0.45); }
+    .tile .like-btn { position: absolute; right: 2px; top: 0; font-size: 0.95rem; background: none; border: none; cursor: pointer; padding: 2px; }
+    .empty-hint { text-align: center; padding: 30px; font-weight: bold; }
+  </style>
+
+  <script src="games.js?v=113"></script>
+  <script src="hero.js?v=1"></script>
   <script>
     const grid = document.getElementById('grid');
     const snackCountEl = document.getElementById('snackCount');
@@ -136,6 +167,7 @@
       renderGrid();
     });
 
+    const openGroups = new Set();
     function renderGrid() {
       grid.innerHTML = '';
       const likedSet = getLikedSet();
@@ -150,23 +182,44 @@
         return;
       }
 
-      listToShow.forEach((game) => {
+      // 25こずつ の グループに わける（おきにいり のときは 1つに まとめる）
+      const groups = [];
+      if (showFavoritesOnly) groups.push({ key: 'fav', label: '⭐ おきにいり', games: listToShow, open: true });
+      else {
+        const newest = GAMES.slice(-10);
+        groups.push({ key: 'new', label: `🆕 あたらしい ${newest.length}こ`, games: newest, open: true });
+        for (let s = 0; s < GAMES.length; s += 25) {
+          const part = GAMES.slice(s, s + 25);
+          groups.push({ key: 'g' + s, label: `🎮 ${s + 1}〜${s + part.length}ばん`, games: part, open: false });
+        }
+      }
+
+      groups.forEach((grp) => {
+        const det = document.createElement('details');
+        det.open = grp.open || openGroups.has(grp.key);
+        det.addEventListener('toggle', () => { if (det.open) openGroups.add(grp.key); else if (!grp.open) openGroups.delete(grp.key); });
+        det.innerHTML = `<summary>${grp.label}</summary><div class="tile-grid"></div>`;
+        const tg = det.querySelector('.tile-grid');
+        grid.appendChild(det);
+        addTiles(grp.games, tg, likedSet);
+      });
+    }
+
+    function addTiles(list, container, likedSet) {
+      list.forEach((game) => {
         const index = GAMES.indexOf(game);
         const locked = game.unlockPrice && !isGameUnlocked(game);
         const a = document.createElement('a');
-        a.className = 'card' + (locked ? ' locked' : '');
+        a.className = 'tile' + (locked ? ' locked' : '');
         a.href = game.path;
         a.style.background = game.color;
+        a.title = locked ? `おかね ${game.unlockPrice}で あそべるよ` : game.desc;
         const isLiked = likedSet.has(game.id);
         a.innerHTML = `
-          <div class="number-badge">${index + 1}</div>
-          <div class="emoji">${locked ? '🔒' : game.emoji}</div>
-          <div class="title">${game.title}</div>
-          <div class="desc">${locked ? `🔒 これは アンロックされていません（おかね ${game.unlockPrice}で あそべるよ）` : game.desc}</div>
-          <div class="action-row">
-            <div class="play-btn">${locked ? 'ロック中' : 'あそぶ ▶'}</div>
-            <button class="like-btn${isLiked ? ' liked' : ''}" id="like_${game.id}" aria-label="すきボタン">${isLiked ? '❤️' : '🤍'}</button>
-          </div>
+          <div class="t-num">${index + 1}</div>
+          <div class="t-emoji">${locked ? '🔒' : game.emoji}</div>
+          <div class="t-title">${locked ? '？？？' : game.title.replace(/^そうすけの\s*/, '')}</div>
+          <button class="like-btn${isLiked ? ' liked' : ''}" id="like_${game.id}" aria-label="すきボタン">${isLiked ? '❤️' : '🤍'}</button>
         `;
         a.addEventListener('click', (e) => {
           if (locked) {
@@ -176,6 +229,7 @@
           }
           bumpSnackCount();
           handleMoneyChange(bumpMoneyCount(5));
+          Hero.participate(game.id);
         });
         const likeBtn = a.querySelector('.like-btn');
         likeBtn.addEventListener('click', (e) => {
@@ -192,11 +246,36 @@
           void likeBtn.offsetWidth;
           likeBtn.classList.add('pop');
         });
-        grid.appendChild(a);
+        container.appendChild(a);
       });
     }
 
     renderGrid();
+
+    // ---- しゅじんこう カード ----
+    const heroCard = document.getElementById('heroCard');
+    function renderHeroCard() {
+      const s = Hero.stats(), h = s.hero;
+      const pct = Math.min(100, Math.round(100 * s.into / s.need));
+      heroCard.innerHTML = `
+        <div class="hc-face" style="background:${h.color}">${h.avatar}</div>
+        <div class="hc-info">
+          <div class="hc-name">${h.created ? h.name : 'ソウスケ'}　Lv${s.level}　${s.weapon.emoji}${s.armor.emoji}</div>
+          <div class="hc-bar"><div style="width:${pct}%"></div></div>
+          <div class="hc-sub">つぎの レベルまで あと ${s.need - s.into}　⚔️こうげき ${s.atk}　🛡️ぼうぎょ ${s.def}</div>
+        </div>
+        <div class="hc-btns">
+          <a class="hc-btn town" href="town.html">🏘️ まちを あるく</a>
+          <button class="hc-btn${h.created ? '' : ' pulse'}" id="hcCreate">✏️ ${h.created ? 'キャラ' : 'キャラを つくる'}</button>
+          <button class="hc-btn" id="hcWeapon">⚔️ ぶきや</button>
+          <button class="hc-btn" id="hcArmor">🛡️ ぼうぐや</button>
+        </div>`;
+      document.getElementById('hcCreate').onclick = () => Hero.openCreator(renderHeroCard);
+      document.getElementById('hcWeapon').onclick = () => Hero.openShop('weapon', () => { renderHeroCard(); handleMoneyChange(getMoneyCount()); });
+      document.getElementById('hcArmor').onclick = () => Hero.openShop('armor', () => { renderHeroCard(); handleMoneyChange(getMoneyCount()); });
+    }
+    renderHeroCard();
+    window.addEventListener('pageshow', () => { renderHeroCard(); moneyCountEl.textContent = getMoneyCount(); snackCountEl.textContent = getSnackCount(); });
 
     // 🎄 アドベントカレンダー（12がつだけ あそべる）
     // [マーク, しゅるい, かず]  money = おかね / snack = おかし
@@ -272,6 +351,7 @@
       adventOverlay.classList.add('show');
     });
     document.getElementById('adventClose').addEventListener('click', () => adventOverlay.classList.remove('show'));
+    if (location.search.includes('advent=1')) adventBtn.click();
   </script>
 </body>
 </html>
