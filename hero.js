@@ -313,5 +313,114 @@
     });
   }
 
-  window.Hero = { load, save, stats, figure, award, playTimer, openCreator, openShop, toast, levelOf, xpForLevel, levelUpSound, WEAPONS, PASS };
+  // ---- わるものが でた！（あそんでいる とちゅうで でる）----
+  const RT = () => window.__realTimers || { setTimeout: window.setTimeout.bind(window), setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window) };
+  const ENEMIES = ['👹', '👺', '🧟', '🦹', '👾', '🐲'];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  let encounterOpen = false;
+
+  function encounter() {
+    if (encounterOpen) return;
+    encounterOpen = true;
+    css();
+    if (window.__gamePause) window.__gamePause(true);
+    const ov = document.createElement('div'); ov.className = 'hero-enc';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99997;background:rgba(20,0,30,0.88);display:flex;align-items:center;justify-content:center;flex-direction:column;color:#fff;text-align:center;padding:16px;box-sizing:border-box;font-family:inherit;';
+    document.body.appendChild(ov);
+    const s0 = stats();
+    const eLv = Math.max(1, s0.level + Math.floor(Math.random() * 3) - 1);
+    const enemy = ENEMIES[Math.floor(Math.random() * ENEMIES.length)];
+    const finish = () => { ov.remove(); encounterOpen = false; if (window.__gamePause) window.__gamePause(false); };
+
+    function btn(label, bg, fn) {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.style.cssText = `font-size:1.4rem;font-weight:bold;padding:14px 28px;margin:8px;border:none;border-radius:999px;color:#fff;background:${bg};box-shadow:0 5px 0 rgba(0,0,0,0.4);cursor:pointer;`;
+      b.addEventListener('click', fn);
+      return b;
+    }
+
+    function ask() {
+      ov.innerHTML = `<div style="font-size:5.5rem;animation:heroShake .3s infinite alternate">${enemy}</div>
+        <div style="font-size:2.4rem;font-weight:bold;color:#ff5252;text-shadow:0 0 12px #f00;margin:6px 0">わるものが でた！！</div>
+        <div style="font-size:1.1rem;margin-bottom:10px">どうする？</div><div id="heBtns"></div>`;
+      const row = ov.querySelector('#heBtns');
+      row.appendChild(btn('⚔️ たたかう', '#e53935', fight));
+      row.appendChild(btn('🏃 にげる', '#1e88e5', () => { finish(); toast('🏃 うまく にげたよ！'); }));
+    }
+
+    function fight() {
+      const s = stats();
+      const pMax = 20 + s.def * 3, eMax = 20 + eLv * 8;
+      let pHp = pMax, eHp = eMax;
+      ov.innerHTML = `<div style="font-size:1.5rem;font-weight:bold;margin-bottom:6px">きみは レベル${s.level} の プレイヤーだよ！</div>
+        <div style="display:flex;align-items:flex-end;justify-content:center;gap:28px;margin:6px 0">
+          <div>${figure(18)}<div style="font-size:0.9rem;margin-top:4px">⚔️${s.atk}　🛡️${s.def}</div><div class="heBar" style="width:120px;height:12px;background:#555;border-radius:6px;overflow:hidden;margin:4px auto"><div id="hePb" style="height:100%;width:100%;background:#66bb6a"></div></div></div>
+          <div style="font-size:1.8rem;font-weight:bold">VS</div>
+          <div><div id="heEm" style="font-size:4.2rem">${enemy}</div><div style="font-size:0.9rem;margin-top:4px">わるもの Lv${eLv}</div><div class="heBar" style="width:120px;height:12px;background:#555;border-radius:6px;overflow:hidden;margin:4px auto"><div id="heEb" style="height:100%;width:100%;background:#ef5350"></div></div></div>
+        </div>
+        <div id="heLog" style="min-height:30px;font-size:1.2rem;font-weight:bold;margin:8px 0">たたかい かいし！</div><div id="heBtns"></div>`;
+      const pb = ov.querySelector('#hePb'), eb = ov.querySelector('#heEb'), log = ov.querySelector('#heLog'), em = ov.querySelector('#heEm');
+      let turn = 0;
+      const timer = RT().setInterval(() => {
+        turn++;
+        if (turn % 2 === 1) {
+          const dmg = Math.max(1, Math.round(s.atk * 3 * rnd(0.8, 1.2)));
+          eHp = Math.max(0, eHp - dmg); eb.style.width = (100 * eHp / eMax) + '%';
+          log.textContent = `⚔️ こうげき！ ${dmg} ダメージ！`;
+          em.style.transform = 'translateX(8px)'; RT().setTimeout(() => { em.style.transform = ''; }, 120);
+        } else {
+          const dmg = Math.max(1, Math.round((eLv * 2 + 2 - s.def * 0.5) * rnd(0.8, 1.2)));
+          pHp = Math.max(0, pHp - dmg); pb.style.width = (100 * pHp / pMax) + '%';
+          log.textContent = `${enemy} の こうげき… ${dmg} ダメージ`;
+        }
+        if (eHp <= 0 || pHp <= 0 || turn > 60) {
+          RT().clearInterval(timer);
+          const win = eHp <= 0 || (pHp > 0 && eHp / eMax < pHp / pMax);
+          RT().setTimeout(() => result(win), 700);
+        }
+      }, 650);
+    }
+
+    function result(win) {
+      const row = ov.querySelector('#heBtns'), log = ov.querySelector('#heLog');
+      if (win) {
+        const money1 = 20 + eLv * 10, xp = 10 + eLv * 4;
+        setMoney(money() + money1);
+        log.innerHTML = `🎉 かったよ！！ 💰+${money1}`;
+        ov.querySelector('#heEm').textContent = '💫';
+        row.appendChild(btn('▶ つづける', '#43a047', () => { finish(); giveXp(xp, '🗡️ わるものを たおした！'); }));
+      } else {
+        log.innerHTML = '😢 まけちゃった… ぶきや ぼうぐを そろえて また ちょうせんしてね！';
+        row.appendChild(btn('▶ つづける', '#757575', finish));
+      }
+    }
+
+    ask();
+  }
+
+  function startEncounters() {
+    let active = 0, lastAct = 0, count = 0;
+    let nextAt = rnd(20, 45);
+    const mark = () => { lastAct = Date.now(); };
+    ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, mark, { passive: true }));
+    RT().setInterval(() => {
+      if (document.hidden || encounterOpen) return;
+      if (Date.now() - lastAct > 8000) return;
+      if (document.querySelector('.lb-overlay')) return; // ランキングが でているときは でない
+      active++;
+      if (active >= nextAt && count < 3) {
+        count++; nextAt = active + rnd(60, 100);
+        encounter();
+      }
+    }, 1000);
+  }
+  if (/\/games\//.test(location.pathname)) {
+    const kf = document.createElement('style');
+    kf.textContent = '@keyframes heroShake { from { transform: rotate(-6deg) scale(1); } to { transform: rotate(6deg) scale(1.12); } }';
+    document.head.appendChild(kf);
+    startEncounters();
+  }
+
+  window.Hero = { load, save, stats, figure, award, playTimer, openCreator, openShop, toast, levelOf, xpForLevel, levelUpSound, encounter, WEAPONS, PASS };
 })();
