@@ -590,4 +590,12 @@ const GAMES = [
     path: 'games/maze-cheese/index.html',
     desc: 'やじるしで ねずみを うごかして、チーズまで いこう！3つの めいろを はやく クリアしてね。',
   },
+  {
+    id: 'santa-gift',
+    title: 'そうすけの サンタの プレゼント',
+    emoji: '🎅',
+    color: '#d32f2f',
+    path: 'games/santa-gift/index.html',
+    desc: 'サンタさんを うごかして、おちてくる プレゼントを キャッチ！いしには きをつけてね。',
+  },
 ];
