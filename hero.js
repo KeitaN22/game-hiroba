@@ -119,7 +119,7 @@
       return `url(#${k})`;
     };
     const tH = tierOf(w.head), tB = tierOf(w.body), tA = tierOf(w.arms), tL = tierOf(w.legs);
-    const cH = w.head.color, cB = w.body.color, cA = w.arms.color, cL = w.legs.color;
+    const cH = tH === 0 ? h.color : w.head.color, cB = tB === 0 ? h.color : w.body.color, cA = tA === 0 ? h.color : w.arms.color, cL = tL === 0 ? h.color : w.legs.color;
     const dark = (c) => shade(c, -45);
     let g = '';
 
@@ -196,9 +196,7 @@
     g += `<path d="M 69 96 Q 73 99 77 96" fill="none" stroke="${dark(tA === 0 ? SKIN : cA)}" stroke-width="1"/>`;
 
     // ---- あたま ----
-    defs[u + 'face'] = `<radialGradient id="${u}face" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="${shade(h.color, 55)}"/><stop offset="1" stop-color="${h.color}"/></radialGradient>`;
-    g += `<circle cx="45" cy="26" r="19.5" fill="url(#${u}face)" stroke="${shade(h.color, -35)}" stroke-width="1.2"/>`;
-    g += `<text x="45" y="35.5" font-size="27" text-anchor="middle" font-family="'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif">${h.avatar}</text>`;
+    g += `<text x="45" y="37" font-size="38" text-anchor="middle" font-family="'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif">${h.avatar}</text>`;
 
     // ---- かぶりもの ----
     if (tH === 0) g += `<path d="M 27 17 Q 27 2 45 2 Q 63 2 63 17 Z" fill="${grad(cH)}" stroke="${dark(cH)}" stroke-width="1"/><path d="M 23 17 L 67 17 Q 70 20 64 21 L 26 21 Q 20 20 23 17 Z" fill="${shade(cH, -15)}" stroke="${dark(cH)}" stroke-width="0.9"/>`;

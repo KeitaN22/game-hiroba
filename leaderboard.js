@@ -4,7 +4,7 @@
     if (window.Hero) { resolve(); return; }
     try {
       const s = document.createElement('script');
-      s.src = document.currentScript.src.replace(/leaderboard\.js.*$/, 'hero.js?v=4');
+      s.src = document.currentScript.src.replace(/leaderboard\.js.*$/, 'hero.js?v=5');
       s.onload = resolve; s.onerror = resolve;
       document.head.appendChild(s);
     } catch (e) { resolve(); }
@@ -74,6 +74,11 @@
     document.head.appendChild(style);
   }
 
+  function getHeroName() {
+    try { const h = JSON.parse(localStorage.getItem('soutaHero') || '{}'); if (h.name) return String(h.name).slice(0, 12); } catch (e) {}
+    return 'ソウスケ';
+  }
+
   function medal(i) {
     return ['🥇', '🥈', '🥉'][i] || `${i + 1}位`;
   }
@@ -122,11 +127,11 @@
         resolve();
       }
 
-      function showList(top3, meName) {
-        box.innerHTML = `<h3>${title || '🏆 ランキング'}</h3>`;
+      function showList(top3, meName, headline) {
+        box.innerHTML = `<h3>${headline || title || '🏆 ランキング'}</h3>`;
         const sub = document.createElement('p');
         sub.className = 'lb-sub';
-        sub.textContent = `きみの きろく: ${score}${unit || ''}`;
+        sub.textContent = `${meName ? meName + ' の' : 'きみの'} きろく: ${score}${unit || ''}`;
         box.appendChild(sub);
         const list = document.createElement('ul');
         list.className = 'lb-list';
@@ -144,36 +149,13 @@
         return;
       }
 
-      box.innerHTML = `<h3>🎉 ランキング いり！ 🎉</h3>`;
-      const sub = document.createElement('p');
-      sub.className = 'lb-sub';
-      sub.textContent = `きろく: ${score}${unit || ''}　なまえを いれてね`;
-      box.appendChild(sub);
-      const input = document.createElement('input');
-      input.className = 'lb-input';
-      input.maxLength = 12;
-      input.placeholder = 'なまえ';
-      box.appendChild(input);
-      box.appendChild(document.createElement('br'));
-      const regBtn = document.createElement('button');
-      regBtn.className = 'lb-btn';
-      regBtn.textContent = 'とうろく';
-      const skipBtn = document.createElement('button');
-      skipBtn.className = 'lb-btn lb-secondary';
-      skipBtn.textContent = 'スキップ';
-      box.appendChild(regBtn);
-      box.appendChild(skipBtn);
-
-      skipBtn.addEventListener('click', () => showList(before, null));
-      regBtn.addEventListener('click', async () => {
-        const name = input.value.trim();
-        if (!name) { input.focus(); return; }
-        regBtn.disabled = true;
-        await submitScore(gameId, name, score);
-        const after = await getTop(gameId, 3, higherIsBetter);
-        showList(after, name);
-      });
-      input.focus();
+      // キャラの なまえで じどうてきに とうろく（にゅうりょくは いらない）
+      const heroName = getHeroName();
+      box.innerHTML = `<h3>🎉 ランキング いり！ 🎉</h3><p class="lb-sub"></p>`;
+      box.querySelector(".lb-sub").textContent = `${heroName} さんが ランクインしたよ！`;
+      await submitScore(gameId, heroName, score);
+      const after = await getTop(gameId, 3, higherIsBetter);
+      showList(after, heroName, '🎉 ランキング いり！ 🎉');
     });
   }
 
