@@ -86,21 +86,129 @@
       into: h.xp - xpForLevel(lv), need: xpForLevel(lv + 1) - xpForLevel(lv) };
   }
 
-  // ぜんしんの ずを つくる（font-size で おおきさを きめる）
+  // ---- ぜんしんの キャラ（つながった SVG）----
+  let figId = 0;
+  const SKIN = '#f2c9a5';
+  function shade(hex, pct) {
+    const n = parseInt(hex.slice(1), 16);
+    let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const f = (c) => Math.max(0, Math.min(255, Math.round(pct >= 0 ? c + (255 - c) * pct / 100 : c * (100 + pct) / 100)));
+    return '#' + [f(r), f(g), f(b)].map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+  const tierOf = (item) => parseInt(item.id.slice(1), 10);
+
+  function weaponSvg(id) {
+    switch (id) {
+      case 'w1': return `<polygon points="-6,-4 6,-4 5,-48 0,-56 -5,-48" fill="#e0e6ee" stroke="#8a94a3" stroke-width="1"/><polygon points="0,-54 0,-4 -5,-4 -5,-48" fill="#fff" opacity="0.55"/><rect x="-11" y="-5" width="22" height="5" rx="2" fill="#c9a24a" stroke="#8a6d1f" stroke-width="1"/><rect x="-2.8" y="0" width="5.6" height="15" rx="2" fill="#6d4423"/><circle cx="0" cy="17" r="3.2" fill="#c9a24a"/>`;
+      case 'w2': return `<rect x="-2.8" y="-50" width="5.6" height="68" rx="2.5" fill="#7a4b24"/><path d="M 2 -48 Q 26 -54 24 -28 Q 12 -32 2 -26 Z" fill="#aab4c2" stroke="#6b7685" stroke-width="1.2"/><path d="M 24 -28 Q 25 -46 6 -48" fill="none" stroke="#fff" stroke-width="1.5" opacity="0.7"/>`;
+      case 'w3': return `<path d="M 0 -46 Q 26 0 0 46" fill="none" stroke="#7a4b24" stroke-width="5" stroke-linecap="round"/><line x1="0" y1="-46" x2="0" y2="46" stroke="#f1f1f1" stroke-width="1.2"/><rect x="-3" y="-8" width="6" height="16" rx="3" fill="#4e2e14"/><line x1="0" y1="-26" x2="0" y2="-2" stroke="#8d6e63" stroke-width="1.6"/><polygon points="0,-32 -3,-24 3,-24" fill="#9e9e9e"/>`;
+      case 'w4': return `<rect x="-2.6" y="-44" width="5.2" height="64" rx="2.3" fill="#7a4b24"/><path d="M -11 -58 L -11 -44 Q -11 -38 0 -38 Q 11 -38 11 -44 L 11 -58" fill="none" stroke="#e0b83a" stroke-width="3.2" stroke-linecap="round"/><line x1="0" y1="-62" x2="0" y2="-38" stroke="#e0b83a" stroke-width="3.2" stroke-linecap="round"/><polygon points="-11,-62 -14,-54 -8,-54" fill="#e0b83a"/><polygon points="11,-62 8,-54 14,-54" fill="#e0b83a"/><polygon points="0,-68 -3.5,-60 3.5,-60" fill="#e0b83a"/>`;
+      case 'w5': return `<polygon points="-8,-4 8,-4 6,-60 0,-74 -6,-60" fill="#7fd6ff" opacity="0.35"/><polygon points="-5.5,-4 5.5,-4 4.2,-58 0,-70 -4.2,-58" fill="#d8f3ff" stroke="#3fa9e0" stroke-width="1"/><polygon points="0,-68 0,-4 -5.5,-4 -4.2,-58" fill="#fff" opacity="0.6"/><path d="M -14 0 Q 0 -10 14 0 L 11 5 Q 0 -3 -11 5 Z" fill="#f2c200" stroke="#a87c00" stroke-width="1"/><rect x="-3" y="2" width="6" height="14" rx="2" fill="#4a2c7a"/><circle cx="0" cy="-1" r="2.4" fill="#e53935"/><circle cx="0" cy="18" r="3.4" fill="#f2c200"/>`;
+      default: return `<rect x="-3.4" y="-46" width="6.8" height="64" rx="3.2" fill="#9a6130"/><rect x="-3.4" y="-46" width="2.4" height="64" rx="1.2" fill="#c78b4e" opacity="0.7"/><ellipse cx="0" cy="-46" rx="3.4" ry="2.4" fill="#7a4a22"/>`;
+    }
+  }
+
   function figure(sizePx) {
     css();
     const s = stats(), h = s.hero, w = s.worn;
-    return `<div class="hf" style="font-size:${sizePx}px">
-      <div class="hf-hat" style="background:${w.head.color}">${w.head.emoji}</div>
-      <div class="hf-head" style="background:${h.color}">${h.avatar}</div>
-      <div class="hf-mid">
-        <div class="hf-arm" style="background:${w.arms.color}">${w.arms.emoji}</div>
-        <div class="hf-body" style="background:${w.body.color}">${w.body.emoji}</div>
-        <div class="hf-arm" style="background:${w.arms.color}">${w.arms.emoji}</div>
-        <div class="hf-wpn">${s.weapon.emoji}</div>
-      </div>
-      <div class="hf-legs"><div style="background:${w.legs.color}">${w.legs.emoji}</div><div style="background:${w.legs.color}">${w.legs.emoji}</div></div>
-    </div>`;
+    const u = 'f' + (++figId);
+    const defs = {};
+    const grad = (c) => {
+      const k = u + c.slice(1);
+      if (!defs[k]) defs[k] = `<linearGradient id="${k}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="${shade(c, 28)}"/><stop offset="0.55" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, -32)}"/></linearGradient>`;
+      return `url(#${k})`;
+    };
+    const tH = tierOf(w.head), tB = tierOf(w.body), tA = tierOf(w.arms), tL = tierOf(w.legs);
+    const cH = w.head.color, cB = w.body.color, cA = w.arms.color, cL = w.legs.color;
+    const dark = (c) => shade(c, -45);
+    let g = '';
+
+    // かげ
+    g += `<ellipse cx="45" cy="164" rx="30" ry="4.5" fill="rgba(0,0,0,0.25)"/>`;
+
+    // ---- あし ----
+    const legX = [34, 46];
+    legX.forEach((x, i) => {
+      g += `<rect x="${x}" y="98" width="11" height="54" rx="4.5" fill="${tL === 0 ? SKIN : grad(cL)}" stroke="${dark(tL === 0 ? SKIN : cL)}" stroke-width="0.8"/>`;
+      if (tL === 0) g += `<rect x="${x - 0.5}" y="98" width="12" height="26" rx="4.5" fill="${grad(cL)}"/>`;               // みじかい ズボン
+      if (tL === 2) g += `<circle cx="${x + 5.5}" cy="124" r="6" fill="${shade(cL, 30)}" stroke="${dark(cL)}" stroke-width="1"/>`;      // ひざあて
+      if (tL === 4) g += `<polygon points="${x + 5.5},114 ${x + 2},124 ${x + 9},124" fill="#ffd54f" stroke="#a87c00" stroke-width="0.8"/>`; // ひざの とげ
+      // くつ
+      const bootC = tL === 0 ? '#ffffff' : tL === 1 ? '#5d4037' : tL === 2 ? '#546e7a' : tL === 3 ? '#26c6da' : '#7f0000';
+      const bx = i === 0 ? 31 : 45;
+      g += `<path d="M ${bx} 142 L ${bx + 14} 142 L ${bx + 14} 152 Q ${bx + 14} 156 ${bx + 10} 156 L ${bx + 2} 156 Q ${bx - 1} 156 ${bx - 1} 152 Z" fill="${grad(bootC)}" stroke="${dark(bootC)}" stroke-width="0.9"/>`;
+      if (tL === 3) g += `<path d="M ${bx + (i === 0 ? 0 : 14)} 146 l ${i === 0 ? -7 : 7} -4 l 0 8 z" fill="#fff" stroke="#8ecbd6" stroke-width="0.8"/>`; // はね
+      if (tL === 4) g += `<rect x="${bx}" y="142" width="14" height="3" fill="#ffd54f"/>`;
+    });
+
+    // ---- くび ----
+    g += `<rect x="40" y="38" width="10" height="16" rx="3" fill="${SKIN}" stroke="${dark(SKIN)}" stroke-width="0.8"/>`;
+
+    // ---- うで（ひだり：さがってる / みぎ：ぶきを もつ）----
+    function arm(S, E, H, withHand) {
+      let a = '';
+      a += `<polyline points="${S} ${E} ${H}" fill="none" stroke="${dark(SKIN)}" stroke-width="11.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+      a += `<polyline points="${S} ${E} ${H}" fill="none" stroke="${SKIN}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`;
+      const [ex, ey] = E.split(',').map(Number), [hx, hy] = H.split(',').map(Number), [sx, sy] = S.split(',').map(Number);
+      const mid = (ax, ay, bx, by, t) => `${(ax + (bx - ax) * t).toFixed(1)},${(ay + (by - ay) * t).toFixed(1)}`;
+      if (tA >= 2) a += `<polyline points="${E} ${H}" fill="none" stroke="${dark(cA)}" stroke-width="12.6" stroke-linecap="round"/><polyline points="${E} ${H}" fill="none" stroke="${grad(cA)}" stroke-width="11" stroke-linecap="round"/>`;
+      else if (tA === 1) a += `<polyline points="${mid(ex, ey, hx, hy, 0.45)} ${H}" fill="none" stroke="${dark(cA)}" stroke-width="12.2" stroke-linecap="round"/><polyline points="${mid(ex, ey, hx, hy, 0.45)} ${H}" fill="none" stroke="${grad(cA)}" stroke-width="10.6" stroke-linecap="round"/>`;
+      if (tA >= 2) { // てくびの わ
+        const [cx2, cy2] = mid(ex, ey, hx, hy, 0.55).split(',').map(Number);
+        a += `<circle cx="${cx2}" cy="${cy2}" r="6" fill="none" stroke="${shade(cA, 35)}" stroke-width="1.6"/>`;
+      }
+      if (tA === 3) a += `<circle cx="${ex}" cy="${ey + 6}" r="2.6" fill="#ffd54f" stroke="#a87c00" stroke-width="0.7"/>`;
+      if (tA === 4) a += `<polygon points="${ex - 6},${ey - 2} ${ex - 12},${ey + 3} ${ex - 6},${ey + 5}" fill="#ffd54f" stroke="#a87c00" stroke-width="0.7"/>`;
+      // かたの そで
+      const sleeveEnd = tB === 0 ? mid(sx, sy, ex, ey, 0.55) : E;
+      a += `<polyline points="${S} ${sleeveEnd}" fill="none" stroke="${dark(cB)}" stroke-width="13.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${S} ${sleeveEnd}" fill="none" stroke="${grad(cB)}" stroke-width="11.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+      return { svg: a, hand: () => `<circle cx="${hx}" cy="${hy}" r="${tA === 0 ? 5.6 : 6.2}" fill="${tA === 0 ? SKIN : grad(cA)}" stroke="${dark(tA === 0 ? SKIN : cA)}" stroke-width="0.9"/>` };
+    }
+    const L = arm('30,58', '24,80', '22,101');
+    const R = arm('60,58', '69,79', '73,98');
+    g += L.svg + L.hand();
+
+    // ---- どうたい ----
+    const torso = 'M 28 55 Q 45 47 62 55 L 64 74 L 61 105 L 29 105 L 26 74 Z';
+    g += `<path d="${torso}" fill="${grad(cB)}" stroke="${dark(cB)}" stroke-width="1"/>`;
+    if (tB === 0) g += `<path d="M 38 51 Q 45 62 52 51" fill="none" stroke="${dark(cB)}" stroke-width="1.6"/><line x1="29" y1="101" x2="61" y2="101" stroke="${dark(cB)}" stroke-width="1"/>`;
+    if (tB === 1) g += `<line x1="45" y1="56" x2="45" y2="96" stroke="${dark(cB)}" stroke-width="1.2" stroke-dasharray="2.4 2"/><rect x="28" y="94" width="34" height="7" fill="#4e342e"/><rect x="41" y="93.5" width="8" height="8" rx="1.5" fill="#e0b83a" stroke="#a87c00" stroke-width="0.8"/>`;
+    if (tB === 2) {
+      defs[u + 'mail'] = `<pattern id="${u}mail" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.8" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="0.7"/></pattern>`;
+      g += `<path d="${torso}" fill="url(#${u}mail)"/><rect x="28" y="95" width="34" height="6" fill="#455a64"/>`;
+    }
+    if (tB === 3) g += `<path d="M 30 58 Q 45 52 60 58 L 58 76 Q 45 82 32 76 Z" fill="${shade(cB, 30)}" opacity="0.85"/><line x1="45" y1="56" x2="45" y2="95" stroke="${dark(cB)}" stroke-width="1.2"/><circle cx="45" cy="70" r="4" fill="#e0b83a" stroke="#a87c00" stroke-width="0.8"/><rect x="28" y="94" width="34" height="8" fill="${dark(cB)}"/><rect x="41" y="94" width="8" height="8" rx="1.5" fill="#e0b83a"/>`;
+    if (tB === 4) {
+      defs[u + 'scale'] = `<pattern id="${u}scale" width="7" height="6" patternUnits="userSpaceOnUse"><path d="M 0 6 Q 3.5 0 7 6" fill="none" stroke="rgba(255,200,200,0.65)" stroke-width="0.9"/></pattern>`;
+      g += `<path d="${torso}" fill="url(#${u}scale)"/><path d="M 34 53 Q 45 66 56 53" fill="none" stroke="#ffd54f" stroke-width="2.6"/><rect x="28" y="94" width="34" height="8" fill="#ffd54f" stroke="#a87c00" stroke-width="0.8"/><polygon points="45,93 41,98 45,103 49,98" fill="#e53935" stroke="#7f0000" stroke-width="0.8"/>`;
+    }
+    // かたあて
+    if (tB >= 3) [[30, 58], [60, 58]].forEach(([x, y], i) => {
+      g += `<circle cx="${x}" cy="${y}" r="8" fill="${grad(cB)}" stroke="${dark(cB)}" stroke-width="1"/>`;
+      if (tB === 4) g += `<polygon points="${x + (i ? 4 : -4)},${y - 7} ${x + (i ? 9 : -9)},${y - 15} ${x + (i ? 11 : -11)},${y - 3}" fill="#ffd54f" stroke="#a87c00" stroke-width="0.8"/>`;
+    });
+
+    // ---- みぎうで と ぶき（ぐりっぷを にぎる）----
+    g += R.svg;
+    g += `<g transform="translate(73 98) rotate(12)">${weaponSvg(h.eq.weapon)}</g>`;
+    g += R.hand();
+    // にぎった ゆび
+    g += `<path d="M 69 96 Q 73 99 77 96" fill="none" stroke="${dark(tA === 0 ? SKIN : cA)}" stroke-width="1"/>`;
+
+    // ---- あたま ----
+    defs[u + 'face'] = `<radialGradient id="${u}face" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="${shade(h.color, 55)}"/><stop offset="1" stop-color="${h.color}"/></radialGradient>`;
+    g += `<circle cx="45" cy="26" r="19.5" fill="url(#${u}face)" stroke="${shade(h.color, -35)}" stroke-width="1.2"/>`;
+    g += `<text x="45" y="35.5" font-size="27" text-anchor="middle" font-family="'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif">${h.avatar}</text>`;
+
+    // ---- かぶりもの ----
+    if (tH === 0) g += `<path d="M 27 17 Q 27 2 45 2 Q 63 2 63 17 Z" fill="${grad(cH)}" stroke="${dark(cH)}" stroke-width="1"/><path d="M 23 17 L 67 17 Q 70 20 64 21 L 26 21 Q 20 20 23 17 Z" fill="${shade(cH, -15)}" stroke="${dark(cH)}" stroke-width="0.9"/>`;
+    if (tH === 1) g += `<path d="M 25 20 Q 25 0 45 0 Q 65 0 65 20 L 65 22 L 25 22 Z" fill="${grad(cH)}" stroke="${dark(cH)}" stroke-width="1.1"/><rect x="42.5" y="16" width="5" height="14" rx="2" fill="${shade(cH, -10)}" stroke="${dark(cH)}" stroke-width="0.8"/><path d="M 32 8 Q 38 3 46 4" fill="none" stroke="#fff" stroke-width="1.6" opacity="0.6"/>`;
+    if (tH === 2) g += `<path d="M 22 18 L 68 18 Q 60 14 56 4 L 50 -14 Q 46 -18 40 -12 L 33 4 Q 28 13 22 18 Z" fill="${grad(cH)}" stroke="${dark(cH)}" stroke-width="1.1"/><path d="M 28 14 Q 45 19 62 14" fill="none" stroke="#ffd54f" stroke-width="2.4"/><circle cx="45" cy="-2" r="2.4" fill="#ffd54f"/>`;
+    if (tH === 3) g += `<path d="M 27 13 L 29 -3 L 37 8 L 45 -6 L 53 8 L 61 -3 L 63 13 Z" fill="#ffd54f" stroke="#a87c00" stroke-width="1.1"/><rect x="27" y="11" width="36" height="5" rx="1.5" fill="#f2c200" stroke="#a87c00" stroke-width="0.9"/><circle cx="45" cy="13.5" r="2" fill="#e53935"/><circle cx="35" cy="13.5" r="1.4" fill="#42a5f5"/><circle cx="55" cy="13.5" r="1.4" fill="#66bb6a"/>`;
+    if (tH === 4) g += `<path d="M 25 20 Q 25 0 45 0 Q 65 0 65 20 L 65 22 L 25 22 Z" fill="${grad(cH)}" stroke="${dark(cH)}" stroke-width="1.1"/><path d="M 27 10 Q 18 6 17 -6 Q 25 0 32 5 Z" fill="#fff3d6" stroke="#a89466" stroke-width="0.9"/><path d="M 63 10 Q 72 6 73 -6 Q 65 0 58 5 Z" fill="#fff3d6" stroke="#a89466" stroke-width="0.9"/><rect x="25" y="17" width="40" height="4" fill="#ffd54f" stroke="#a87c00" stroke-width="0.7"/><polygon points="45,5 41,13 49,13" fill="#ffd54f"/>`;
+
+    const hpx = Math.round(sizePx * 4.7), wpx = Math.round(hpx * 100 / 186);
+    return `<svg class="hf-svg" width="${wpx}" height="${hpx}" viewBox="0 -16 100 186" style="display:block;overflow:visible" aria-hidden="true"><defs>${Object.values(defs).join('')}</defs>${g}</svg>`;
   }
 
   // ---- ひょうじ ----
@@ -234,14 +342,61 @@
   }
 
   // ---- モーダル ----
-  function modal(build) {
+  function modal(build, onClose) {
     css();
     const m = document.createElement('div'); m.className = 'hero-modal';
     const b = document.createElement('div'); b.className = 'hero-box';
     m.appendChild(b); document.body.appendChild(m);
-    m.addEventListener('pointerdown', (e) => { if (e.target === m) m.remove(); });
-    build(b, () => m.remove());
+    const close = () => { if (!m.isConnected) return; m.remove(); if (onClose) onClose(); };
+    m.addEventListener('pointerdown', (e) => { if (e.target === m) close(); });
+    build(b, close);
     return m;
+  }
+
+  // ---- けいけんちの せつめい ----
+  const UNITS = { 'ai-quiz': 'もん', 'airplane-pack': 'こ', 'balloon-blow': 'ポイント', 'basketball': 'ゴール', 'block-craft': 'こ', 'body-maze': 'ステージ', 'bowling': 'ほん', 'boxing': 'びょう のこし', 'brazil-explore': 'おみせ', 'car-fix': 'ステージ', 'chameleon': 'びょう', 'conbini-baito': 'てん', 'country-quiz': 'もん', 'dot-muncher': 'てん', 'friend-collect': 'にん', 'fruit-merge': 'てん', 'grandma-escape': 'びょう のこし', 'heist': '円', 'hide-and-seek': 'かい たえる', 'home-life': 'こ', 'janken-champ': 'れんしょう', 'marble-cup': 'びょう', 'pika-memory': 'こ', 'pizza-delivery': 'm', 'restaurant': 'にん', 'sakana-tsuri': 'ポイント', 'sansuu': 'もん', 'santa-gift': 'ポイント', 'sniper-target': 'てん', 'snow-tower': 'だん', 'sousuke-level2': 'びょう', 'spider-patrol': 'ひき', 'steak-cut': 'てん', 'sumo-battle': 'しょう', 'sushi-belt': 'ポイント', 'tablet-smash': 'だい', 'tidy-room': 'びょう のこし', 'toilet-rush': 'ステージ', 'tooth-brush': 'ほん', 'town-walk': 'まち', 'whack-a-mole': 'かい', 'who-is-this': 'もん', 'would-you-rather': 'ステージ', 'zombie': 'たい' };
+
+  function gameRule(gameId) {
+    const base = XP_BASE[gameId] || 10;
+    const p = PASS[gameId];
+    if (!p) return `🎮 このゲームは、ひらいたまま 90びょう あそぶと けいけんち <b>8</b> もらえるよ。`;
+    const line = p.max !== undefined
+      ? `<b>${p.max}${UNITS[gameId] || 'びょう'} いか</b>`
+      : `<b>${p.min}${UNITS[gameId] || ''} いじょう</b>`;
+    return `🎯 このゲームは ${line} で けいけんち がもらえるよ！<br>
+      ・ふつうは <b>${base}</b>　・はじめて あそぶと <b>${base + 5}</b><br>
+      ・じぶんの ベストを こえると <b>${base * 2}</b>（2ばい！）`;
+  }
+
+  function showRules(gameId, first) {
+    if (window.__gamePause) window.__gamePause(true);
+    modal((box, close) => {
+      box.innerHTML = `<h2>⭐ けいけんち の ひみつ</h2>
+        <div style="text-align:left;font-size:0.98rem;line-height:1.75">
+          ${first ? 'ゲームを あそんで けいけんちを ためると、<b>レベルアップ</b> して つよくなるよ！<br><br>' : ''}
+          ${gameRule(gameId)}<br><br>
+          ・ラインに とどかなかったり、すぐ やめると もらえないよ。<br>
+          ・レベルが あがると <b>ぶきや ぼうぐや</b> で いい そうびが かえるよ。<br>
+          ・あそんでいる とちゅうで <b>わるもの</b> が でるよ。たたかうか にげるか えらんでね。
+        </div>
+        <button class="hero-btn" id="hrOk">👍 わかった！</button>`;
+      box.querySelector('#hrOk').onclick = close;
+    }, () => { if (window.__gamePause) window.__gamePause(false); });
+  }
+
+  function setupRulesUi() {
+    const m = /\/games\/([^\/]+)\//.exec(location.pathname);
+    if (!m) return;
+    const gameId = m[1];
+    const b = document.createElement('button');
+    b.textContent = '⭐'; b.title = 'けいけんちの せつめい';
+    b.style.cssText = 'position:fixed;right:10px;top:58px;z-index:9990;width:38px;height:38px;border-radius:50%;border:2px solid #f2b705;background:#fff8dc;font-size:1.2rem;cursor:pointer;box-shadow:0 3px 6px rgba(0,0,0,0.3);padding:0;';
+    b.addEventListener('click', () => showRules(gameId, false));
+    document.body.appendChild(b);
+    if (!localStorage.getItem('soutaXpIntroSeen')) {
+      localStorage.setItem('soutaXpIntroSeen', '1');
+      setTimeout(() => showRules(gameId, true), 300);
+    }
   }
 
   function openCreator(onDone) {
@@ -405,7 +560,7 @@
     const mark = () => { lastAct = Date.now(); };
     ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, mark, { passive: true }));
     RT().setInterval(() => {
-      if (document.hidden || encounterOpen) return;
+      if (document.hidden || encounterOpen || document.querySelector('.hero-modal')) return;
       if (Date.now() - lastAct > 8000) return;
       if (document.querySelector('.lb-overlay')) return; // ランキングが でているときは でない
       active++;
@@ -420,6 +575,7 @@
     kf.textContent = '@keyframes heroShake { from { transform: rotate(-6deg) scale(1); } to { transform: rotate(6deg) scale(1.12); } }';
     document.head.appendChild(kf);
     startEncounters();
+    if (document.body) setupRulesUi(); else document.addEventListener('DOMContentLoaded', setupRulesUi);
   }
 
   window.Hero = { load, save, stats, figure, award, playTimer, openCreator, openShop, toast, levelOf, xpForLevel, levelUpSound, encounter, WEAPONS, PASS };
