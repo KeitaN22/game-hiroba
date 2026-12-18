@@ -678,4 +678,12 @@ const GAMES = [
     path: 'games/mama-juice/index.html',
     desc: 'ママに バレないように ベッドから れいぞうこへ。ジュースを のんで、はしって もどろう！',
   },
+  {
+    id: 'ghost-light',
+    title: 'そうすけの おばけライト',
+    emoji: '🔦',
+    color: '#5d4a8a',
+    path: 'games/ghost-light/index.html',
+    desc: 'まっくらな やしきで ライトを うごかして、かくれている おばけを つかまえよう！',
+  },
 ];

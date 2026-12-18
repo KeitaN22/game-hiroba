@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの おばけライト</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #232526 0%, #414345 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 420px; }
+  .hud { display: flex; justify-content: center; gap: 18px; font-size: 1.1rem; font-weight: bold; background: rgba(255,255,255,0.92); border-radius: 16px; padding: 8px 14px; margin-bottom: 10px; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: 0 8px 0 rgba(0,0,0,0.4); touch-action: none; cursor: none; }
+  .hint { text-align: center; color: #ddd; font-size: .82rem; margin-top: 8px; font-weight: bold; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.85); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud">
+      <span>👻 つかまえた: <span id="score">0</span></span>
+      <span>⏱ <span id="time">40</span>びょう</span>
+    </div>
+    <canvas id="cv" width="360" height="460"></canvas>
+    <div class="hint">ライトを うごかして おばけを さがして、タップで つかまえよう！</div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🔦 おばけライト</h2>
+      <p>
+        まっくらな やしきに おばけが いっぱい！<br>
+        ゆびで ライトを うごかして、てらされた 👻を タップ！<br>
+        💀は さわると 3びょう へっちゃうよ。<br>
+        40びょうで なんびき つかまえられるかな？
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <h2>⏰ じかんぎれ！</h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=9"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+    const cv = $('cv'), ctx = cv.getContext('2d'), W = 360, H = 460, R = 70, TOTAL = 40;
+    let gh = [], score = 0, left = TOTAL, playing = false, loop = null, last = 0, lx = W / 2, ly = H / 2, spawnT = 0, pops = [];
+
+    function spawn() {
+      const bad = Math.random() < 0.18;
+      gh.push({ x: 30 + Math.random() * (W - 60), y: 40 + Math.random() * (H - 80), vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40, e: bad ? '💀' : '👻', bad, life: 4 + Math.random() * 3 });
+    }
+    function pos(e) {
+      const r = cv.getBoundingClientRect();
+      return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height];
+    }
+    function move(e) { [lx, ly] = pos(e); }
+    cv.addEventListener('pointermove', move);
+    cv.addEventListener('pointerdown', (e) => {
+      move(e); if (!playing) return;
+      for (let i = gh.length - 1; i >= 0; i--) {
+        const g = gh[i];
+        if (Math.hypot(g.x - lx, g.y - ly) < R && Math.hypot(g.x - lx, g.y - ly) < 30 + 8) {
+          gh.splice(i, 1);
+          if (g.bad) { left = Math.max(0, left - 3); pops.push({ x: g.x, y: g.y, t: '-3びょう', c: '#ff5252', a: 1 }); GameAudio.playFailBuzz(); }
+          else { score++; $('score').textContent = score; pops.push({ x: g.x, y: g.y, t: '+1', c: '#ffee58', a: 1 }); GameAudio.playClearFanfare(); }
+          return;
+        }
+      }
+      pops.push({ x: lx, y: ly, t: 'ざんねん', c: '#bbb', a: 1 });
+    });
+
+    function tick() {
+      const now = Date.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+      left -= dt; $('time').textContent = Math.max(0, Math.ceil(left));
+      spawnT -= dt; if (spawnT <= 0 && gh.length < 9) { spawn(); spawnT = 0.5 + Math.random() * 0.6; }
+      gh.forEach(g => {
+        g.x += g.vx * dt; g.y += g.vy * dt; g.life -= dt;
+        if (g.x < 20 || g.x > W - 20) g.vx *= -1; if (g.y < 25 || g.y > H - 25) g.vy *= -1;
+      });
+      gh = gh.filter(g => g.life > 0);
+      pops.forEach(p => { p.y -= 30 * dt; p.a -= dt; }); pops = pops.filter(p => p.a > 0);
+      draw();
+      if (left <= 0) end();
+    }
+
+    function draw() {
+      ctx.fillStyle = '#0d0d1a'; ctx.fillRect(0, 0, W, H);
+      // やしきの ゆか もよう
+      ctx.fillStyle = '#1b1b33';
+      for (let y = 0; y < H; y += 46) for (let x = (y / 46 % 2) * 23; x < W; x += 46) ctx.fillRect(x, y, 22, 22);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '36px sans-serif';
+      gh.forEach(g => { if (Math.hypot(g.x - lx, g.y - ly) < R) ctx.fillText(g.e, g.x, g.y); });
+      // くらやみ ＋ ライト
+      ctx.save();
+      const grd = ctx.createRadialGradient(lx, ly, R * 0.3, lx, ly, R);
+      grd.addColorStop(0, 'rgba(255,240,170,0.22)'); grd.addColorStop(1, 'rgba(255,240,170,0)');
+      ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(lx, ly, R, 0, 7); ctx.fill();
+      ctx.restore();
+      // ライトの わく
+      ctx.strokeStyle = 'rgba(255,240,170,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(lx, ly, R, 0, 7); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(lx - 8, ly, 16, 2); ctx.fillRect(lx - 1, ly - 7, 2, 16);
+      ctx.font = 'bold 16px sans-serif';
+      pops.forEach(p => { ctx.globalAlpha = Math.max(0, p.a); ctx.fillStyle = p.c; ctx.fillText(p.t, p.x, p.y); ctx.globalAlpha = 1; });
+    }
+
+    function end() {
+      playing = false; clearInterval(loop); GameAudio.stopBGM();
+      $('endText').textContent = `おばけを ${score}ひき つかまえたよ！`;
+      $('endOverlay').classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'ghost-light', score, higherIsBetter: true, unit: 'ひき', title: '🔦 おばけライト ランキング' });
+    }
+    function start() {
+      gh = []; pops = []; score = 0; left = TOTAL; spawnT = 0; $('score').textContent = '0'; $('time').textContent = TOTAL;
+      $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
+      playing = true; last = Date.now(); GameAudio.playBGM(); clearInterval(loop); loop = setInterval(tick, 30);
+    }
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
+    draw();
+  </script>
+</body>
+</html>
