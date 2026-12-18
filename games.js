@@ -686,4 +686,12 @@ const GAMES = [
     path: 'games/ghost-light/index.html',
     desc: 'まっくらな やしきで ライトを うごかして、かくれている おばけを つかまえよう！',
   },
+  {
+    id: 'house-tycoon',
+    title: 'そうすけの おうち づくり',
+    emoji: '🏘️',
+    color: '#66bb6a',
+    path: 'games/house-tycoon/index.html',
+    desc: 'コンビニで おかねを かせいで、ボロいえから おしろまで、どんどん いい おうちを かおう！',
+  },
 ];

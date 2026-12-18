@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの おうち づくり</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(180deg, #8fd3f4 0%, #d4fc79 100%); background-attachment: fixed; }
+  .stage-wrap { width: 100%; max-width: 440px; }
+  .hud { display: flex; justify-content: center; gap: 14px; font-size: 1.15rem; font-weight: bold; background: rgba(255,255,255,0.95); border-radius: 16px; padding: 8px 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .card { display: block; background: #fff; border-radius: 20px; padding: 12px; box-shadow: 0 6px 0 rgba(0,0,0,.15); margin-bottom: 12px; text-align: center; }
+  .card h2 { margin: 0 0 6px; font-size: 1.05rem; color: #c62828; }
+  .home { font-size: 6rem; line-height: 1.1; }
+  .homename { font-weight: bold; font-size: 1.2rem; }
+  .shop { position: relative; width: 100%; box-sizing: border-box; background: linear-gradient(180deg, #e3f2fd, #bbdefb); border-radius: 16px; height: 130px; overflow: hidden; cursor: pointer; user-select: none; touch-action: manipulation; border: 4px solid #1976d2; }
+  .shop .sign { position: absolute; top: 4px; left: 0; right: 0; font-weight: bold; color: #0d47a1; }
+  .shop .big { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); font-size: 4rem; }
+  .cust { position: absolute; bottom: 8px; font-size: 2.2rem; animation: walk 4s linear forwards; cursor: pointer; }
+  @keyframes walk { from { left: -10%; } to { left: 105%; } }
+  .pop { position: absolute; font-weight: bold; color: #2e7d32; font-size: 1.1rem; animation: up .8s forwards; pointer-events: none; }
+  @keyframes up { to { transform: translateY(-50px); opacity: 0; } }
+  .row { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 12px; background: #fafafa; margin-bottom: 6px; text-align: left; }
+  .row .ic { font-size: 2rem; }
+  .row .tx { flex: 1; font-weight: bold; font-size: .9rem; }
+  .row .tx small { display: block; color: #666; font-weight: normal; }
+  .btn { border: none; border-radius: 999px; padding: 8px 14px; font-weight: bold; color: #fff; background: #FF9A56; box-shadow: 0 4px 0 #c96e2e; cursor: pointer; font-size: .9rem; }
+  .btn:disabled { background: #bbb; box-shadow: 0 4px 0 #888; }
+  .btn.now { background: #43a047; box-shadow: 0 4px 0 #2e7d32; }
+  .toast { text-align: center; min-height: 24px; font-weight: bold; color: #1b5e20; margin-bottom: 6px; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud">
+      <span>💰 <span id="money">0</span>えん</span>
+      <span>⏱ びょう <span id="rate">0</span>えん</span>
+    </div>
+    <div class="toast" id="toast">コンビニで おかねを ためて おうちを かおう！</div>
+
+    <div class="card">
+      <h2>🏠 いまの おうち</h2>
+      <div class="home" id="home">🛖</div>
+      <div class="homename" id="homeName"></div>
+    </div>
+
+    <div class="card">
+      <h2>🏪 コンビニ（タップして かせごう！）</h2>
+      <div class="shop" id="shop"><div class="sign">コンビニ ソウスケ</div><div class="big">🏪</div></div>
+      <div style="font-size:.78rem;color:#555;margin-top:4px;font-weight:bold">1タップで <span id="perTap">1</span>えん ／ おきゃくさん 🚶 を タップで ボーナス！</div>
+    </div>
+
+    <div class="card">
+      <h2>⬆️ パワーアップ</h2>
+      <div id="ups"></div>
+    </div>
+
+    <div class="card">
+      <h2>🏘️ おうちを かう</h2>
+      <div id="houses"></div>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../hero.js?v=16"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+
+    const HOUSES = [
+      { e: '🛖', n: 'ボロいえ', p: 0 }, { e: '🏠', n: 'ちょっと いい いえ', p: 100 }, { e: '🏡', n: 'にわつき の いえ', p: 300 },
+      { e: '🏘️', n: 'めっちゃ いい いえ', p: 1000 }, { e: '🏢', n: 'ビルの うえの いえ', p: 3000 },
+      { e: '🏰', n: 'おしろ', p: 10000 }, { e: '🚀', n: 'うちゅうの いえ', p: 50000 },
+    ];
+    const KEY = 'soutaHouseTycoon';
+    let st; try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { st = null; }
+    if (!st) st = { money: 0, tap: 1, staff: 0, house: 0, owned: [0], last: Date.now() };
+    const save = () => { st.last = Date.now(); localStorage.setItem(KEY, JSON.stringify(st)); };
+    const tapCost = () => Math.round(20 * Math.pow(1.6, st.tap - 1));
+    const staffCost = () => Math.round(50 * Math.pow(1.5, st.staff));
+    const rate = () => st.staff * 1;
+    const toast = (t) => { $('toast').textContent = t; };
+
+    function render() {
+      $('money').textContent = Math.floor(st.money); $('rate').textContent = rate(); $('perTap').textContent = st.tap;
+      $('home').textContent = HOUSES[st.house].e; $('homeName').textContent = HOUSES[st.house].n;
+      $('ups').innerHTML = '';
+      [
+        { ic: '🖐️', t: 'レジを はやく うつ', s: `1タップ ${st.tap}→${st.tap + 1}えん`, c: tapCost(), f: () => { st.tap++; } },
+        { ic: '🧑‍🍳', t: 'バイトを やとう', s: `いま ${st.staff}にん（1にん びょう1えん）`, c: staffCost(), f: () => { st.staff++; } },
+      ].forEach(u => {
+        const r = document.createElement('div'); r.className = 'row';
+        r.innerHTML = `<div class="ic">${u.ic}</div><div class="tx">${u.t}<small>${u.s}</small></div>`;
+        const b = document.createElement('button'); b.className = 'btn'; b.textContent = `${u.c}えん`; b.disabled = st.money < u.c;
+        b.onclick = () => { if (st.money < u.c) return; st.money -= u.c; u.f(); GameAudio.playClickTick(); save(); render(); };
+        r.appendChild(b); $('ups').appendChild(r);
+      });
+      $('houses').innerHTML = '';
+      HOUSES.forEach((h, i) => {
+        const r = document.createElement('div'); r.className = 'row';
+        const owned = st.owned.includes(i);
+        r.innerHTML = `<div class="ic">${h.e}</div><div class="tx">${h.n}<small>${h.p === 0 ? '0えん' : h.p + 'えん'}</small></div>`;
+        const b = document.createElement('button'); b.className = 'btn';
+        if (st.house === i) { b.textContent = '✅ すんでる'; b.disabled = true; }
+        else if (owned) { b.textContent = 'ひっこす'; b.classList.add('now'); b.onclick = () => { st.house = i; save(); render(); }; }
+        else { b.textContent = `${h.p}えんで かう`; b.disabled = st.money < h.p; b.onclick = () => { st.money -= h.p; st.owned.push(i); st.house = i; GameAudio.playClearFanfare(); toast(`🎉 ${h.n} を かったよ！`); save(); render(); }; }
+        r.appendChild(b); $('houses').appendChild(r);
+      });
+    }
+
+    function pop(text, el, x) {
+      const p = document.createElement('div'); p.className = 'pop'; p.textContent = text;
+      p.style.left = x + 'px'; p.style.top = '40px'; el.appendChild(p); setTimeout(() => p.remove(), 800);
+    }
+    $('shop').addEventListener('click', (e) => {
+      const r = $('shop').getBoundingClientRect(); st.money += st.tap; GameAudio.playClickTick();
+      pop('+' + st.tap, $('shop'), e.clientX - r.left - 10); save(); render();
+    });
+    function customer() {
+      const c = document.createElement('div'); c.className = 'cust'; c.textContent = ['🚶', '🚶‍♀️', '🧒', '👵', '🧑‍🎨'][Math.floor(Math.random() * 5)];
+      c.addEventListener('click', (e) => {
+        e.stopPropagation(); const bonus = st.tap * 5; st.money += bonus; GameAudio.playClearFanfare();
+        const r = $('shop').getBoundingClientRect(); pop('+' + bonus + '！', $('shop'), e.clientX - r.left - 15); c.remove(); save(); render();
+      });
+      $('shop').appendChild(c); setTimeout(() => c.remove(), 4000);
+    }
+    setInterval(customer, 3500);
+    setInterval(() => { if (st.staff > 0) { st.money += rate(); save(); render(); } }, 1000);
+    // とじている あいだの バイトの かせぎ（さいだい 10ぷん）
+    const away = Math.min(600, Math.floor((Date.now() - st.last) / 1000));
+    if (st.staff > 0 && away > 30) { const g = away * rate(); st.money += g; toast(`🧑‍🍳 るすの あいだに バイトが ${g}えん かせいだよ！`); }
+    save(); render();
+  </script>
+</body>
+</html>

@@ -355,6 +355,7 @@
   const UNITS = { 'ai-quiz': 'もん', 'airplane-pack': 'こ', 'balloon-blow': 'ポイント', 'basketball': 'ゴール', 'block-craft': 'こ', 'body-maze': 'ステージ', 'bowling': 'ほん', 'boxing': 'びょう のこし', 'brazil-explore': 'おみせ', 'car-fix': 'ステージ', 'chameleon': 'びょう', 'conbini-baito': 'てん', 'country-quiz': 'もん', 'dot-muncher': 'てん', 'friend-collect': 'にん', 'fruit-merge': 'てん', 'grandma-escape': 'びょう のこし', 'heist': '円', 'hide-and-seek': 'かい たえる', 'home-life': 'こ', 'janken-champ': 'れんしょう', 'marble-cup': 'びょう', 'pika-memory': 'こ', 'pizza-delivery': 'm', 'restaurant': 'にん', 'sakana-tsuri': 'ポイント', 'sansuu': 'もん', 'santa-gift': 'ポイント', 'sniper-target': 'てん', 'snow-tower': 'だん', 'tetris': 'てん', 'ghost-light': 'ひき', 'mama-juice': '%', 'snake-apple': 'こ', 'crossy-road': 'マス', 'sousuke-level2': 'びょう', 'spider-patrol': 'ひき', 'steak-cut': 'てん', 'sumo-battle': 'しょう', 'sushi-belt': 'ポイント', 'tablet-smash': 'だい', 'tidy-room': 'びょう のこし', 'toilet-rush': 'ステージ', 'tooth-brush': 'ほん', 'town-walk': 'まち', 'whack-a-mole': 'かい', 'who-is-this': 'もん', 'would-you-rather': 'ステージ', 'zombie': 'たい' };
 
   function gameRule(gameId) {
+    if (gameId === 'house-tycoon') return '🏘️ コンビニで かせいで おうちを かう ゲームだよ。ここでは けいけんちは もらえないよ。';
     if (gameId === 'pet-care') return '🐶 ペットの おせわを する ゲームだよ。ここでは けいけんちは もらえないよ。';
     if (gameId === 'youtuber') return '📺 ユーチューバーに なって とうろくしゃを ふやす ゲームだよ。ここでは けいけんちは もらえないよ。';
     if (gameId === 'secret-base') return '🏕️ ひみつきちを じゆうに つくる ゲームだよ。ここでは けいけんちは もらえないよ。';
