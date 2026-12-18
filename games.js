@@ -654,4 +654,12 @@ const GAMES = [
     path: 'games/secret-base/index.html',
     desc: 'ビルドを おして、ライトや ソファを おいて、じぶんだけの ひみつきちを つくろう！',
   },
+  {
+    id: 'youtuber',
+    title: 'そうすけの ユーチューバーゲーム',
+    emoji: '📺',
+    color: '#e53935',
+    path: 'games/youtuber/index.html',
+    desc: 'こどもを えらんで、ゲームや ぬいぐるみを みせて ユーチューバーに なろう！',
+  },
 ];

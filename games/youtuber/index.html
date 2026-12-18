@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの ユーチューバーゲーム</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #ff9a9e 0%, #fad0c4 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 440px; }
+  .hud { display: flex; justify-content: center; gap: 14px; font-size: 1rem; font-weight: bold; background: rgba(255,255,255,0.92); border-radius: 16px; padding: 8px 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .card { background: #fff; border-radius: 20px; padding: 16px; box-shadow: 0 6px 0 rgba(0,0,0,0.15); text-align: center; }
+  .card h2 { margin: 0 0 10px; font-size: 1.2rem; color: #c62828; }
+  .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .opt { border: 3px solid #eee; border-radius: 14px; background: #fff8f8; padding: 8px 2px; font-size: 2rem; cursor: pointer; touch-action: manipulation; }
+  .opt small { display: block; font-size: 0.68rem; font-weight: bold; color: #444; margin-top: 2px; }
+  .opt.sel { border-color: #ff5252; background: #ffebee; }
+  .step { display: none; } .step.show { display: block; }
+  .screen { background: #222; border-radius: 14px; color: #fff; padding: 12px; min-height: 150px; position: relative; }
+  .screen .face { font-size: 4.2rem; transition: transform .12s; }
+  .screen .stuff { font-size: 3rem; }
+  .live { position: absolute; top: 8px; left: 8px; background: #e53935; font-size: 0.75rem; font-weight: bold; padding: 2px 8px; border-radius: 6px; }
+  .view { position: absolute; top: 8px; right: 8px; font-size: 0.8rem; font-weight: bold; }
+  .bar { height: 10px; background: #555; border-radius: 6px; margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: #ff5252; }
+  .chat { height: 92px; overflow: hidden; text-align: left; font-size: 0.8rem; background: #fff; border-radius: 12px; margin-top: 8px; padding: 6px 8px; display: flex; flex-direction: column; justify-content: flex-end; color: #333; }
+  .big { font-size: 1.1rem; font-weight: bold; padding: 12px 20px; border: none; border-radius: 999px; background: #FF9A56; color: #fff; box-shadow: 0 5px 0 #c96e2e; cursor: pointer; margin-top: 10px; touch-action: manipulation; }
+  .big:active { transform: translateY(3px); box-shadow: 0 2px 0 #c96e2e; }
+  .big.red { background: #e53935; box-shadow: 0 5px 0 #a82320; }
+  .pop { position: absolute; font-size: 1.6rem; pointer-events: none; animation: up 1s forwards; }
+  @keyframes up { to { transform: translateY(-70px); opacity: 0; } }
+  .result p { font-size: 1.05rem; line-height: 1.9; margin: 6px 0; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud">
+      <span>📺 とうろくしゃ: <span id="subs">0</span>にん</span>
+      <span id="rank">🌱 みならい</span>
+    </div>
+
+    <div class="card step show" id="s1">
+      <h2>① だれが ユーチューバーに なる？</h2>
+      <div class="opts" id="kids"></div>
+      <button class="big" id="n1">つぎへ ▶</button>
+    </div>
+    <div class="card step" id="s2">
+      <h2>② なにを みせる？</h2>
+      <div class="opts" id="themes"></div>
+      <button class="big" id="n2">つぎへ ▶</button>
+    </div>
+    <div class="card step" id="s3">
+      <h2>③ チャンネルの なまえ</h2>
+      <div class="opts" id="names"></div>
+      <button class="big red" id="n3">🔴 はいしん スタート！</button>
+    </div>
+    <div class="card step" id="s4">
+      <div class="screen" id="screen">
+        <span class="live">● LIVE</span><span class="view">👀 <span id="viewers">0</span></span>
+        <div style="margin-top:22px"><span class="face" id="face">🧒</span> <span class="stuff" id="stuff">🎮</span></div>
+        <div id="title" style="font-weight:bold;margin-top:6px"></div>
+        <div class="bar"><i id="prog"></i></div>
+      </div>
+      <div class="chat" id="chat"></div>
+      <button class="big" id="cheer">👏 みんなに ありがとう！ (タップ)</button>
+    </div>
+    <div class="card step result" id="s5">
+      <h2>🎉 はいしん おわり！</h2>
+      <p id="res"></p>
+      <button class="big" id="again">🔄 つぎの はいしん</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../hero.js?v=12"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+
+    const KEY = 'soutaYoutuber';
+    let st; try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { st = null; }
+    if (!st) st = { subs: 0, plays: 0 };
+    const save = () => localStorage.setItem(KEY, JSON.stringify(st));
+
+    const KIDS = [['🧒', 'こども'], ['👦', 'おとこのこ'], ['👧', 'おんなのこ'], ['🧑‍🎤', 'ロッカー'], ['🤖', 'ロボット'], ['🐱', 'ねこ']];
+    const THEMES = [
+      { e: '🎮', n: 'ゲームを あそぶ', t: 'ゲームを やってみた！', lines: ['うまい！', 'すごいプレイ！', 'がんばれー！', 'クリアして！'] },
+      { e: '🧸', n: 'ぬいぐるみを みせる', t: 'ぬいぐるみ しょうかい！', lines: ['かわいい〜！', 'ふわふわだね', 'ほしい！', 'なまえは なに？'] },
+      { e: '🍪', n: 'おかしを たべる', t: 'おかし たべてみた！', lines: ['おいしそう！', 'ひとくち ちょうだい', 'もぐもぐ♪', 'おなか すいた〜'] },
+      { e: '🧪', n: 'じっけんを する', t: 'ふしぎな じっけん！', lines: ['わあ すごい！', 'どうして？', 'ばくはつする？', 'まほうみたい！'] },
+      { e: '🚗', n: 'おもちゃの くるま', t: 'くるま レース！', lines: ['はやーい！', 'ぶーん！', 'どっちが かつ？', 'かっこいい！'] },
+      { e: '🎤', n: 'うたを うたう', t: 'うたってみた♪', lines: ['じょうず！', 'もういっかい！', 'いいこえ！', 'アンコール！'] },
+    ];
+    const NAMES = ['ソウスケTV', 'ニコニコ ちゃんねる', 'わくわく ルーム', 'ドキドキ ひろば', 'キラキラ ステージ', 'ぼうけん ちゃんねる'];
+    const RANKS = [[0, '🌱 みならい'], [10, '🐣 ひよっこ'], [50, '⭐ にんきもの'], [200, '🌟 スター'], [1000, '👑 だいにんき'], [5000, '🏆 でんせつ']];
+    const rankOf = (n) => RANKS.filter(r => n >= r[0]).pop()[1];
+
+    let kid = 0, theme = 0, nm = 0, timer = null;
+    function refresh() { $('subs').textContent = st.subs; $('rank').textContent = rankOf(st.subs); }
+    function show(id) { document.querySelectorAll('.step').forEach(s => s.classList.remove('show')); $(id).classList.add('show'); }
+    function opts(box, list, get, setSel, cur) {
+      const el = $(box); el.innerHTML = '';
+      list.forEach((x, i) => {
+        const b = document.createElement('button'); b.className = 'opt' + (i === cur ? ' sel' : '');
+        b.innerHTML = get(x); b.addEventListener('click', () => { setSel(i); GameAudio.playClickTick(); opts(box, list, get, setSel, i); });
+        el.appendChild(b);
+      });
+    }
+    function build() {
+      opts('kids', KIDS, k => `${k[0]}<small>${k[1]}</small>`, i => kid = i, kid);
+      opts('themes', THEMES, t => `${t.e}<small>${t.n}</small>`, i => theme = i, theme);
+      opts('names', NAMES, n => `<small style="font-size:.85rem;margin:6px 0">📺 ${n}</small>`, i => nm = i, nm);
+    }
+    $('n1').addEventListener('click', () => show('s2'));
+    $('n2').addEventListener('click', () => show('s3'));
+
+    let viewers, secs, cheers, lastChat;
+    const TOTAL = 15;
+    $('n3').addEventListener('click', () => {
+      const T = THEMES[theme];
+      $('face').textContent = KIDS[kid][0]; $('stuff').textContent = T.e; $('title').textContent = `【${NAMES[nm]}】${T.t}`;
+      viewers = 3; secs = 0; cheers = 0; $('chat').innerHTML = ''; $('prog').style.width = '0';
+      show('s4'); GameAudio.playBGM(); say('はじまったよ！');
+      clearInterval(timer);
+      timer = setInterval(tick, 1000);
+      render();
+    });
+    function say(t) {
+      const d = document.createElement('div'); d.textContent = '💬 ' + t;
+      const c = $('chat'); c.appendChild(d); while (c.children.length > 5) c.removeChild(c.firstChild);
+    }
+    function render() { $('viewers').textContent = viewers; $('prog').style.width = (secs / TOTAL * 100) + '%'; }
+    function tick() {
+      secs++;
+      viewers += Math.floor(Math.random() * 4) + 1 + Math.floor(cheers / 3);
+      const L = THEMES[theme].lines; say(L[Math.floor(Math.random() * L.length)]);
+      if (secs % 4 === 0) say('はじめまして！ とうろく したよ');
+      render();
+      if (secs >= TOTAL) finish();
+    }
+    $('cheer').addEventListener('click', (e) => {
+      cheers++; viewers += 2; GameAudio.playClickTick();
+      $('face').style.transform = 'scale(1.25)'; setTimeout(() => { $('face').style.transform = ''; }, 120);
+      const p = document.createElement('span'); p.className = 'pop'; p.textContent = ['❤️', '👏', '✨', '🎉'][cheers % 4];
+      p.style.left = (30 + Math.random() * 40) + '%'; p.style.top = '40%'; $('screen').appendChild(p); setTimeout(() => p.remove(), 1000);
+      say('ありがとう ありがとう！'); render();
+    });
+    function finish() {
+      clearInterval(timer); GameAudio.stopBGM(); GameAudio.playClearFanfare();
+      const gain = Math.max(1, Math.round(viewers / 4));
+      const before = rankOf(st.subs);
+      st.subs += gain; st.plays++; save(); refresh();
+      const after = rankOf(st.subs);
+      $('res').innerHTML = `👀 みた ひと <b>${viewers}にん</b><br>👏 ありがとう <b>${cheers}かい</b><br>📺 とうろくしゃ <b>+${gain}にん</b>（ぜんぶで ${st.subs}にん）` +
+        (after !== before ? `<br>🎊 <b>${after}</b> に なったよ！` : '');
+      show('s5');
+    }
+    $('again').addEventListener('click', () => show('s1'));
+    refresh(); build();
+  </script>
+</body>
+</html>
