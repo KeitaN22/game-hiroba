@@ -35,6 +35,8 @@
       <h2>🧱 ブロックくずし</h2>
       <p>
         ボールを バーで はねかえして、ブロックを ぜんぶ くずそう！<br>
+        🟥 <b>TNT</b> を くずすと まわりが ばくはつ！<br>
+        🟨 <b>★スター</b> を くずすと けいけんち <b>50</b> ゲット！<br>
         ボールを おとすと ❤️が へるよ。3かい おとしたら おしまい。<br>
         ぜんぶ くずすと つぎの ステージ！<br>
         タップで ボールを はっしゃ！
@@ -56,13 +58,29 @@
     const cv = $('cv'), ctx = cv.getContext('2d'), W = 360, H = 480;
     const PW = 70, PH = 12, PY = H - 36, BR = 7, COLS = 8, BW = 40, BH = 18, GAP = 4, OX = (W - (COLS * (BW + GAP) - GAP)) / 2;
     const COLORS = ['#ef5350', '#ff9800', '#fdd835', '#66bb6a', '#42a5f5', '#ab47bc'];
-    let px, ball, bricks, score, lives, stage, playing = false, loop = null, last = 0, left = false, right = false, stuck = true;
+    let booms = [], px, ball, bricks, score, lives, stage, playing = false, loop = null, last = 0, left = false, right = false, stuck = true;
 
     function makeBricks() {
       bricks = []; const rows = Math.min(6, 3 + stage);
       for (let r = 0; r < rows; r++) for (let c = 0; c < COLS; c++) {
         if (stage > 1 && (r + c + stage) % 7 === 0) continue;
-        bricks.push({ x: OX + c * (BW + GAP), y: 50 + r * (BH + GAP), c: COLORS[r % COLORS.length], hp: 1 });
+        bricks.push({ x: OX + c * (BW + GAP), y: 50 + r * (BH + GAP), r, c2: c, c: COLORS[r % COLORS.length], pat: (r + c) % 4, type: 'n' });
+      }
+      // トクベツ ブロック：TNT と スター
+      const pick = () => bricks[Math.floor(Math.random() * bricks.length)];
+      for (let i = 0; i < 2 + Math.floor(stage / 2); i++) { const b = pick(); if (b.type === 'n') { b.type = 'tnt'; b.c = '#e53935'; } }
+      for (let i = 0; i < 1 + (stage > 2 ? 1 : 0); i++) { const b = pick(); if (b.type === 'n') { b.type = 'star'; b.c = '#ffeb3b'; } }
+    }
+    function breakBrick(b, chain) {
+      const i = bricks.indexOf(b); if (i < 0) return;
+      bricks.splice(i, 1); score += 10; $('score').textContent = score;
+      if (b.type === 'star') {
+        score += 40; $('score').textContent = score; GameAudio.playClearFanfare();
+        if (window.Hero && Hero.giveXp) Hero.giveXp(50, '⭐ スターを ゲット！');
+      }
+      if (b.type === 'tnt') {
+        booms.push({ x: b.x + BW / 2, y: b.y + BH / 2, t: 0.4 }); GameAudio.playFailBuzz();
+        bricks.filter(o => Math.abs(o.r - b.r) <= 1 && Math.abs(o.c2 - b.c2) <= 1).forEach(o => breakBrick(o, true));
       }
     }
     function resetBall() { stuck = true; ball = { x: px, y: PY - BR - 1, vx: 0, vy: 0 }; }
@@ -87,7 +105,8 @@
           if (ball.x + BR > b.x && ball.x - BR < b.x + BW && ball.y + BR > b.y && ball.y - BR < b.y + BH) {
             const ox = Math.min(ball.x + BR - b.x, b.x + BW - (ball.x - BR)), oy = Math.min(ball.y + BR - b.y, b.y + BH - (ball.y - BR));
             if (ox < oy) ball.vx *= -1; else ball.vy *= -1;
-            bricks.splice(i, 1); score += 10; $('score').textContent = score; GameAudio.playClearFanfare(); break;
+            if (b.type === 'n') GameAudio.playClearFanfare();
+            breakBrick(b); break;
           }
         }
         if (ball.y > H + 10) {
@@ -100,7 +119,20 @@
     }
     function draw() {
       ctx.fillStyle = '#1b1b3a'; ctx.fillRect(0, 0, W, H);
-      bricks.forEach(b => { ctx.fillStyle = b.c; ctx.beginPath(); ctx.roundRect(b.x, b.y, BW, BH, 4); ctx.fill(); });
+      bricks.forEach(b => {
+        ctx.fillStyle = b.c; ctx.beginPath(); ctx.roundRect(b.x, b.y, BW, BH, 4); ctx.fill();
+        ctx.save(); ctx.beginPath(); ctx.roundRect(b.x, b.y, BW, BH, 4); ctx.clip();
+        ctx.strokeStyle = '#000'; ctx.fillStyle = '#000'; ctx.lineWidth = 2;
+        if (b.type === 'tnt') { ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('TNT', b.x + BW / 2, b.y + BH / 2 + 1); }
+        else if (b.type === 'star') { ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('★', b.x + BW / 2, b.y + BH / 2 + 1); }
+        else if (b.pat === 0) { for (let k = -BH; k < BW; k += 10) { ctx.beginPath(); ctx.moveTo(b.x + k, b.y + BH); ctx.lineTo(b.x + k + BH, b.y); ctx.stroke(); } }
+        else if (b.pat === 1) { for (let k = 6; k < BW; k += 10) for (let m = 5; m < BH; m += 8) { ctx.beginPath(); ctx.arc(b.x + k, b.y + m, 1.8, 0, 7); ctx.fill(); } }
+        else if (b.pat === 2) { ctx.beginPath(); for (let k = 0; k <= BW; k += 8) { ctx.lineTo(b.x + k, b.y + (k / 8 % 2 ? 5 : BH - 5)); } ctx.stroke(); }
+        else { for (let k = 8; k < BW; k += 12) { ctx.beginPath(); ctx.moveTo(b.x + k, b.y + 2); ctx.lineTo(b.x + k, b.y + BH - 2); ctx.stroke(); } }
+        ctx.restore();
+      });
+      booms.forEach(o => { ctx.globalAlpha = Math.max(0, o.t / 0.4); ctx.fillStyle = '#ff9800'; ctx.beginPath(); ctx.arc(o.x, o.y, 44 * (1.4 - o.t / 0.4 * 0.6), 0, 7); ctx.fill(); ctx.globalAlpha = 1; o.t -= 0.016; });
+      booms = booms.filter(o => o.t > 0);
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(px - PW / 2, PY, PW, PH, 6); ctx.fill();
       ctx.fillStyle = '#ffee58'; ctx.beginPath(); ctx.arc(ball.x, ball.y, BR, 0, 7); ctx.fill();
       if (stuck && playing) { ctx.fillStyle = '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('タップで はっしゃ！', W / 2, H / 2 + 60); }
