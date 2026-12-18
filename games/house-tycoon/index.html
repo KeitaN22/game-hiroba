@@ -14,6 +14,9 @@
   .card h2 { margin: 0 0 6px; font-size: 1.05rem; color: #c62828; }
   .home { font-size: 6rem; line-height: 1.1; }
   .homename { font-weight: bold; font-size: 1.2rem; }
+  .bubble { display: inline-block; min-height: 24px; background: #fff8e1; border: 3px solid #8d6e63; border-radius: 14px; padding: 4px 12px; font-weight: bold; font-size: .95rem; margin-bottom: 4px; }
+  .street { margin-top: 8px; padding: 6px; border-radius: 12px; background: linear-gradient(180deg, #b3e5fc 0 55%, #8bc34a 55%); display: flex; justify-content: center; align-items: flex-end; gap: 2px; flex-wrap: wrap; font-size: 2.2rem; min-height: 56px; }
+  .street span.cur { filter: drop-shadow(0 0 6px gold); font-size: 2.8rem; }
   .shop { position: relative; width: 100%; box-sizing: border-box; background: linear-gradient(180deg, #e3f2fd, #bbdefb); border-radius: 16px; height: 130px; overflow: hidden; cursor: pointer; user-select: none; touch-action: manipulation; border: 4px solid #1976d2; }
   .shop .sign { position: absolute; top: 4px; left: 0; right: 0; font-weight: bold; color: #0d47a1; }
   .shop .big { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); font-size: 4rem; }
@@ -44,8 +47,10 @@
 
     <div class="card">
       <h2>🏠 いまの おうち</h2>
+      <div class="bubble" id="bubble"></div>
       <div class="home" id="home">🛖</div>
       <div class="homename" id="homeName"></div>
+      <div class="street" id="street"></div>
     </div>
 
     <div class="card">
@@ -88,6 +93,7 @@
     function render() {
       $('money').textContent = Math.floor(st.money); $('rate').textContent = rate(); $('perTap').textContent = st.tap;
       $('home').textContent = HOUSES[st.house].e; $('homeName').textContent = HOUSES[st.house].n;
+      $('street').innerHTML = HOUSES.map((h, i) => st.owned.includes(i) ? `<span class="${i === st.house ? 'cur' : ''}">${h.e}</span>` : '').join('');
       $('ups').innerHTML = '';
       [
         { ic: '🖐️', t: 'レジを はやく うつ', s: `1タップ ${st.tap}→${st.tap + 1}えん`, c: tapCost(), f: () => { st.tap++; } },
@@ -106,12 +112,26 @@
         r.innerHTML = `<div class="ic">${h.e}</div><div class="tx">${h.n}<small>${h.p === 0 ? '0えん' : h.p + 'えん'}</small></div>`;
         const b = document.createElement('button'); b.className = 'btn';
         if (st.house === i) { b.textContent = '✅ すんでる'; b.disabled = true; }
-        else if (owned) { b.textContent = 'ひっこす'; b.classList.add('now'); b.onclick = () => { st.house = i; save(); render(); }; }
-        else { b.textContent = `${h.p}えんで かう`; b.disabled = st.money < h.p; b.onclick = () => { st.money -= h.p; st.owned.push(i); st.house = i; GameAudio.playClearFanfare(); toast(`🎉 ${h.n} を かったよ！`); save(); render(); }; }
+        else if (owned) { b.textContent = 'ひっこす'; b.classList.add('now'); b.onclick = () => { st.house = i; save(); render(); talk(); }; }
+        else { b.textContent = `${h.p}えんで かう`; b.disabled = st.money < h.p; b.onclick = () => { st.money -= h.p; st.owned.push(i); st.house = i; GameAudio.playClearFanfare(); toast(`🎉 ${h.n} を かったよ！`); save(); render(); talk(); }; }
         r.appendChild(b); $('houses').appendChild(r);
       });
     }
 
+    const TALK = [
+      ['🚶 この いえ きたないな…', '🧒 おばけが でそう…', '👵 ボロボロだねえ', '🚶‍♀️ やねに あなが あいてるよ', '🧑 すんでる ひと いるの？'],
+      ['👵 ちょっと ましに なったね', '🧒 まあまあ だね！', '🚶 これなら すめそう', '🚶‍♀️ おっ、すこし きれい！'],
+      ['🧒 この いえ いいじゃん！', '🚶‍♀️ いい かんじじゃないの？', '👵 にわが すてきだねえ', '🚶 すんでみたいな！'],
+      ['🧑 この いえ すんでみたいな！', '🚶‍♀️ すごい！ りっぱな いえ！', '🧒 いいじゃん いいじゃん！', '👵 まあ、うらやましい'],
+      ['🧑‍🎤 かっこいい〜！ すんでみたい！', '🚶 おかねもち だね！', '🧒 たかい ビルだ！ すげー！', '👵 ごうかだねえ'],
+      ['🤴 まるで おしろ！ すてき！', '🧒 ここ すんでみたい！！', '🚶‍♀️ せかいいちの いえだよ！', '👵 ありがたや〜'],
+      ['👽 ちきゅうじんの いえ サイコー！', '🧑‍🚀 うちゅうの いえ！ すごすぎる！', '🧒 ぼくも すみたい！！', '🤖 かんぺき な いえ です'],
+    ];
+    const TIER = [0, 1, 2, 2, 3, 4, 5]; // house index → talk tier (0..)
+    function talk() {
+      const t = Math.min(TALK.length - 1, st.house);
+      const L = TALK[t]; $('bubble').textContent = L[Math.floor(Math.random() * L.length)];
+    }
     function pop(text, el, x) {
       const p = document.createElement('div'); p.className = 'pop'; p.textContent = text;
       p.style.left = x + 'px'; p.style.top = '40px'; el.appendChild(p); setTimeout(() => p.remove(), 800);
@@ -133,7 +153,7 @@
     // とじている あいだの バイトの かせぎ（さいだい 10ぷん）
     const away = Math.min(600, Math.floor((Date.now() - st.last) / 1000));
     if (st.staff > 0 && away > 30) { const g = away * rate(); st.money += g; toast(`🧑‍🍳 るすの あいだに バイトが ${g}えん かせいだよ！`); }
-    save(); render();
+    save(); render(); talk(); setInterval(talk, 4000);
   </script>
 </body>
 </html>
