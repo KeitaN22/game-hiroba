@@ -646,4 +646,12 @@ const GAMES = [
     path: 'games/snake-apple/index.html',
     desc: 'へびを うごかして りんごを たべよう！たべるほど ながく、はやく なるよ。',
   },
+  {
+    id: 'secret-base',
+    title: 'そうすけの ひみつきち',
+    emoji: '🏕️',
+    color: '#5c6bc0',
+    path: 'games/secret-base/index.html',
+    desc: 'ビルドを おして、ライトや ソファを おいて、じぶんだけの ひみつきちを つくろう！',
+  },
 ];
