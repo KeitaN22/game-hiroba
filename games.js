@@ -606,4 +606,12 @@ const GAMES = [
     path: 'games/snow-tower/index.html',
     desc: 'うごく ゆきの ブロックを ぴったり のせて、タワーを たかく つもう！',
   },
+  {
+    id: 'tetris',
+    title: 'そうすけの テトリス',
+    emoji: '🧱',
+    color: '#5c6bc0',
+    path: 'games/tetris/index.html',
+    desc: 'おちてくる ブロックを つんで、よこ いっれつを そろえて けそう！',
+  },
 ];
