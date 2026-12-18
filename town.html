@@ -122,6 +122,8 @@
       facing = d;
       const [dx, dy] = DIRS[d], nx = pos.x + dx, ny = pos.y + dy;
       if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || shops[nx + ',' + ny]) { updatePrompt(); return; }
+      const bump = npcs.find(n => n.x === nx && n.y === ny);
+      if (bump) { npcSay(bump); updatePrompt(); return; } // ひとに ぶつかったら はなしかけられる
       pos = { x: nx, y: ny }; place();
     }
 
@@ -158,6 +160,45 @@
       else if (s.kind === 'atm') { localStorage.setItem(MONEY_KEY, String(money() + 20)); Hero.toast('🏧 おかね +20！'); refreshHud(); }
       else if (s.kind === 'advent') location.href = 'index.html?advent=1';
     }
+
+    // ---- まちの ひとたち（あるいて、はなしかけてくる）----
+    const NPC_FACES = ['👩', '👨', '👵', '👴', '👧', '👦', '👩‍🍳', '👨‍🌾', '🧑‍🎨', '👩‍🚒', '🧑‍🏫', '👮', '🧑‍🚀', '🐶', '🐱'];
+    const NPC_LINES = [
+      'この まち いいなあ！', 'きょうも いい てんきだね☀️', 'ゲームが いっぱいで たのしいね！', 'あの おみせ おもしろいよ！',
+      'ぶきやで けんを かったんだ⚔️', 'ぼうぐやの よろい かっこいいよ🛡️', 'ATMで おかね ふやそう🏧', 'おなか すいたなあ…🍙',
+      'いっしょに あそぼう！', 'この まちで うまれて よかった！', 'おさんぽ たのしい〜♪', 'ゲームの まち サイコー！',
+      'レベルあげ がんばってね！', 'わるものには きをつけてね👹', 'ランキング めざそう！', 'あした アドベントカレンダー あけなきゃ🎄',
+      'あ、めずらしい ひとだ！', 'きょうは なにして あそぶ？', 'この みち、すきなんだ〜', 'ふんふふ〜ん♪',
+    ];
+    const npcs = [];
+    const occupied = (x, y) => (pos.x === x && pos.y === y) || npcs.some(n => n.x === x && n.y === y);
+    const free = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !shops[x + ',' + y] && !occupied(x, y);
+    for (let i = 0; i < 14; i++) {
+      let x, y, tries = 0;
+      do { x = Math.floor(Math.random() * COLS); y = Math.floor(Math.random() * ROWS); tries++; } while ((!free(x, y) || (Math.abs(x - pos.x) + Math.abs(y - pos.y) < 3)) && tries < 200);
+      const el = document.createElement('div');
+      el.style.cssText = `position:absolute;width:${T}px;height:${T}px;display:flex;align-items:center;justify-content:center;transition:transform .55s linear;z-index:4;pointer-events:none;`;
+      el.innerHTML = `<div style="font-size:2.3rem;filter:drop-shadow(0 4px 2px rgba(0,0,0,.35))">${NPC_FACES[i % NPC_FACES.length]}</div><div class="bubble" style="display:none;position:absolute;bottom:${T - 18}px;left:50%;transform:translateX(-50%);width:max-content;max-width:150px;background:#fff;color:#333;border:2px solid #555;border-radius:12px;padding:4px 8px;font-size:.72rem;font-weight:bold;line-height:1.3;text-align:center;z-index:7"></div>`;
+      el.style.transform = `translate(${x * T}px, ${y * T}px)`;
+      world.appendChild(el);
+      npcs.push({ el, x, y, said: 0, bubble: el.querySelector('.bubble') });
+    }
+    function npcSay(n, text) {
+      if (!text) { const h = Hero.stats(); text = Math.random() < 0.18 ? `${h.hero.created ? h.hero.name : 'ソウスケ'}さん、こんにちは！ Lv${h.level} なんだね、すごい！` : NPC_LINES[Math.floor(Math.random() * NPC_LINES.length)]; }
+      n.bubble.textContent = text; n.bubble.style.display = 'block'; n.said = Date.now();
+      clearTimeout(n.hideT); n.hideT = setTimeout(() => { n.bubble.style.display = 'none'; }, 3200);
+    }
+    setInterval(() => {
+      npcs.forEach(n => {
+        if (Math.random() < 0.3) return;
+        const ds = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort(() => Math.random() - 0.5);
+        for (const [dx, dy] of ds) {
+          if (free(n.x + dx, n.y + dy)) { n.x += dx; n.y += dy; n.el.style.transform = `translate(${n.x * T}px, ${n.y * T}px)`; break; }
+        }
+        const near = Math.abs(n.x - pos.x) + Math.abs(n.y - pos.y) <= 2;
+        if (Date.now() - n.said > (near ? 7000 : 15000) && Math.random() < (near ? 0.6 : 0.08)) npcSay(n);
+      });
+    }, 650);
 
     // そうさ
     $('enterBtn').addEventListener('click', enter);
