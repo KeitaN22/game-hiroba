@@ -630,4 +630,12 @@ const GAMES = [
     path: 'games/memory-match/index.html',
     desc: 'カードを めくって、おなじ どうぶつの ペアを ぜんぶ みつけよう！はやさで しょうぶ。',
   },
+  {
+    id: 'dig-treasure',
+    title: 'そうすけの にわで たからさがし',
+    emoji: '⛏️',
+    color: '#a1743b',
+    path: 'games/dig-treasure/index.html',
+    desc: 'おうちの にわの つちを ほって、たからばこを みつけよう！おかしと おかねと けいけんち 100 が もらえるよ。',
+  },
 ];
