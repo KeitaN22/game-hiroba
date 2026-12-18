@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの ママの ジュース</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(180deg, #1a1a3a 0%, #2c2c5a 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 440px; }
+  .hud { display: flex; justify-content: center; gap: 12px; font-size: 1rem; font-weight: bold; background: rgba(255,255,255,0.92); border-radius: 16px; padding: 8px 12px; margin-bottom: 8px; flex-wrap: wrap; }
+  .msg { text-align: center; min-height: 30px; font-size: 1.1rem; font-weight: bold; color: #ffe9a8; margin-bottom: 6px; }
+  .msg.bad { color: #ff7043; }
+  .track { position: relative; height: 150px; border-radius: 18px; background: linear-gradient(180deg, #3b3b6b 0 70%, #5a4632 70%); border: 4px solid #555; overflow: hidden; }
+  .track.dim { box-shadow: inset 0 0 40px rgba(0,0,0,.7); }
+  .ob { position: absolute; bottom: 22px; font-size: 3rem; line-height: 1; transform: translateX(-50%); }
+  .pl { font-size: 2.6rem; z-index: 3; transition: none; }
+  .mom { z-index: 2; font-size: 3rem; }
+  .mom.sleep { filter: grayscale(.2); }
+  .meter { margin: 8px 0; background: rgba(255,255,255,.9); border-radius: 12px; padding: 5px 10px; font-weight: bold; font-size: .95rem; display: flex; align-items: center; gap: 8px; }
+  .meter .bar { flex: 1; height: 14px; background: #ddd; border-radius: 8px; overflow: hidden; }
+  .meter .bar i { display: block; height: 100%; width: 0; transition: width .1s; border-radius: 8px; }
+  .ctrl { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .cb { border: none; border-radius: 16px; padding: 14px 2px; font-size: 1.5rem; font-weight: bold; color: #fff; background: #FF9A56; box-shadow: 0 5px 0 #c96e2e; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .cb small { display: block; font-size: .72rem; }
+  .cb.on, .cb:active { transform: translateY(3px); box-shadow: 0 2px 0 #c96e2e; }
+  .cb.drink { background: #fb8c00; box-shadow: 0 5px 0 #b36200; }
+  .cb.run { background: #e53935; box-shadow: 0 5px 0 #a82320; }
+  .hint { text-align: center; color: #cfd8ff; font-size: .78rem; margin-top: 8px; font-weight: bold; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.82); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud">
+      <span>🧃 のんだ: <span id="drunk">0</span>%</span>
+      <span id="state">🛏️ ベッドから しゅっぱつ</span>
+    </div>
+    <div class="msg" id="msg">&nbsp;</div>
+    <div class="track" id="track">
+      <div class="ob" id="bed" style="left:6%">🛏️</div>
+      <div class="ob" id="fridge" style="left:86%">🧊</div>
+      <div class="ob mom sleep" id="mom" style="left:98%">😴</div>
+      <div class="ob pl" id="pl" style="left:6%">🧒</div>
+    </div>
+    <div class="meter">🔊 おと <div class="bar"><i id="noise" style="background:#ffb300"></i></div></div>
+    <div class="ctrl">
+      <button class="cb" id="bBack">⬅️<small>もどる</small></button>
+      <button class="cb drink" id="bDrink">🧃<small>のむ</small></button>
+      <button class="cb" id="bFwd">➡️<small>すすむ</small></button>
+    </div>
+    <div class="hint">ボタンを おしてる あいだ うごくよ。おとが いっぱいに なると ママが おきちゃう！ 「👀」の ときは ぴたっと とまろう</div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🧃 ママの ジュース</h2>
+      <p>
+        ママが ねている よる…<br>
+        しずかに 🛏️ベッドから 🧊れいぞうこ まで いって、ジュースを のもう！<br>
+        のみすぎると ママが おきて、<b>ぺたぺた</b> あしおとが するよ！<br>
+        そしたら はしって ベッドに もどろう。<br>
+        のんだ りょうが スコアだよ。つかまったら 0 てん！
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <h2 id="endTitle"></h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=9"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+
+    const L0 = 6, LK = 80; // ひょうじ いち: ベッド=6% ・ れいぞうこ = 6+80%
+    let x, noise, drunk, awake, momX, momDelay, visited, thr, playing = false, loop = null, last = 0;
+    let check, checkT, nextCheck, hold = { f: false, b: false, d: false };
+
+    function setMsg(t, bad) { $('msg').textContent = t; $('msg').className = 'msg' + (bad ? ' bad' : ''); }
+    const pct = (p) => (L0 + p * LK / 100) + '%';
+
+    function wake(why) {
+      if (awake) return;
+      awake = true; momX = 115; momDelay = 0.8;
+      $('mom').textContent = '😠'; $('mom').classList.remove('sleep');
+      setMsg(why + ' ぺたぺた… あしおとが するよ！ はしって ベッドへ！', true);
+      $('state').textContent = '🏃 にげろ！';
+      try { GameAudio.playFailBuzz(); } catch (e) {}
+    }
+    function end(ok, why) {
+      playing = false; clearInterval(loop); GameAudio.stopBGM();
+      const score = ok ? Math.round(drunk) : 0;
+      $('endTitle').textContent = ok ? (score > 0 ? '😴 バレなかった！' : '😴 ベッドに もどった') : '😱 つかまった！';
+      $('endText').textContent = ok ? `ジュースを ${score}% のめたよ！` : why;
+      $('endOverlay').classList.remove('hide');
+      if (ok) GameAudio.playClearFanfare();
+      if (score > 0) Leaderboard.showRankFlow({ gameId: 'mama-juice', score, higherIsBetter: true, unit: '%', title: '🧃 ママの ジュース ランキング' });
+    }
+
+    function tick() {
+      const now = Date.now(); const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      const atFridge = x >= 99;
+      let dir = (hold.f ? 1 : 0) - (hold.b ? 1 : 0);
+      const speed = awake ? 46 : 14;
+      if (dir) { x = Math.max(0, Math.min(100, x + dir * speed * dt)); }
+      const drinking = hold.d && atFridge && drunk < 100;
+      if (drinking) { drunk = Math.min(100, drunk + 14 * dt); visited = true; }
+      if (x >= 99) visited = true;
+      const active = !!dir || drinking;
+
+      if (!awake) {
+        noise = Math.max(0, Math.min(100, noise + (drinking ? 22 : dir ? 26 : -40) * dt));
+        // ママの みはり
+        nextCheck -= dt;
+        if (check === 0 && nextCheck <= 0) { check = 1; checkT = 1.3; setMsg('⚠️ ママが ねがえり…！ とまって！'); $('mom').textContent = '😪'; }
+        else if (check === 1) { checkT -= dt; if (checkT <= 0) { check = 2; checkT = 1.2; $('mom').textContent = '👀'; } }
+        else if (check === 2) {
+          if (active) { end(false, 'ママに みられちゃった！ うごいては だめだったよ'); return; }
+          checkT -= dt; if (checkT <= 0) { check = 0; nextCheck = 4 + Math.random() * 4; $('mom').textContent = '😴'; setMsg('すやすや… いまのうちに'); }
+        }
+        if (noise >= 100) wake('おとが おおきすぎた！');
+        else if (drunk >= thr) wake('のみすぎた！');
+      } else {
+        if (momDelay > 0) momDelay -= dt;
+        else {
+          momX -= (20 + drunk * 0.25) * dt;
+          if (momX <= x + 3) { end(false, 'ママに おいつかれちゃった…！ のみすぎ ちゅうい'); return; }
+        }
+      }
+      if (visited && x <= 0) { end(true); return; }
+
+      $('pl').style.left = pct(x);
+      if (awake) $('mom').style.left = pct(momX);
+      $('drunk').textContent = Math.round(drunk);
+      $('noise').style.width = noise + '%';
+      $('noise').style.background = noise > 70 ? '#e53935' : '#ffb300';
+      if (!awake && atFridge && !drinking && hold.d === false && drunk === 0 && visited) $('state').textContent = '🧊 ついた！ 🧃を おして のもう';
+      else if (!awake && drinking) $('state').textContent = '🧃 ごくごく…';
+      else if (!awake) $('state').textContent = visited ? '🛏️ ベッドへ もどろう' : '🧊 れいぞうこへ';
+    }
+
+    function start() {
+      x = 0; noise = 0; drunk = 0; awake = false; visited = false; momX = 115; momDelay = 0; check = 0; checkT = 0;
+      thr = 40 + Math.random() * 30; nextCheck = 3 + Math.random() * 3;
+      hold = { f: false, b: false, d: false };
+      $('mom').textContent = '😴'; $('mom').classList.add('sleep'); $('mom').style.left = '98%'; $('pl').style.left = pct(0);
+      $('state').textContent = '🧊 れいぞうこへ'; setMsg('しずかに… すすもう');
+      $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
+      playing = true; last = Date.now(); GameAudio.playBGM(); clearInterval(loop); loop = setInterval(tick, 40);
+    }
+
+    function bindHold(id, key) {
+      const b = $(id);
+      const on = (e) => { e.preventDefault(); hold[key] = true; b.classList.add('on'); };
+      const off = () => { hold[key] = false; b.classList.remove('on'); };
+      b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+    }
+    bindHold('bFwd', 'f'); bindHold('bBack', 'b'); bindHold('bDrink', 'd');
+    const KM = { ArrowRight: 'f', d: 'f', ArrowLeft: 'b', a: 'b', ' ': 'd', ArrowDown: 'd' };
+    window.addEventListener('keydown', (e) => { const k = KM[e.key]; if (k) { e.preventDefault(); hold[k] = true; } });
+    window.addEventListener('keyup', (e) => { const k = KM[e.key]; if (k) hold[k] = false; });
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
+  </script>
+</body>
+</html>

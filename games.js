@@ -670,4 +670,12 @@ const GAMES = [
     path: 'games/pet-care/index.html',
     desc: 'ペットを えらんで、ごはんを あげたり あそんだり ねかせたり、なかよく くらそう！',
   },
+  {
+    id: 'mama-juice',
+    title: 'そうすけの ママの ジュース',
+    emoji: '🧃',
+    color: '#ff9800',
+    path: 'games/mama-juice/index.html',
+    desc: 'ママに バレないように ベッドから れいぞうこへ。ジュースを のんで、はしって もどろう！',
+  },
 ];
