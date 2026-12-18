@@ -472,6 +472,7 @@
   // ---- わるものが でた！（あそんでいる とちゅうで でる）----
   const RT = () => window.__realTimers || { setTimeout: window.setTimeout.bind(window), setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window) };
   const ENEMIES = ['👹', '👺', '🧟', '🦹', '👾', '🐲'];
+  const ENEMY_INFO = { '👹': ['おに', 45], '👺': ['てんぐ', 40], '🧟': ['ゾンビ', 50], '🦹': ['あくとう', 35], '👾': ['うちゅうじん', 30], '🐲': ['ドラゴン', 60] };
   const rnd = (a, b) => a + Math.random() * (b - a);
   let encounterOpen = false;
 
@@ -507,13 +508,14 @@
 
     function fight() {
       const s = stats();
-      const pMax = 20 + s.def * 3, eMax = 20 + eLv * 8;
+      const pMax = s.level * 100, eMax = 40 + eLv * 50;
       let pHp = pMax, eHp = eMax;
+      const eName = ENEMY_INFO[enemy][0], eBase = ENEMY_INFO[enemy][1];
       ov.innerHTML = `<div style="font-size:1.5rem;font-weight:bold;margin-bottom:6px">きみは レベル${s.level} の プレイヤーだよ！</div>
         <div style="display:flex;align-items:flex-end;justify-content:center;gap:28px;margin:6px 0">
-          <div>${figure(18)}<div style="font-size:0.9rem;margin-top:4px">⚔️${s.atk}　🛡️${s.def}</div><div class="heBar" style="width:120px;height:12px;background:#555;border-radius:6px;overflow:hidden;margin:4px auto"><div id="hePb" style="height:100%;width:100%;background:#66bb6a"></div></div></div>
+          <div>${figure(18)}<div style="font-size:0.9rem;margin-top:4px">⚔️${s.atk}　🛡️${s.def}</div><div class="heBar" style="width:120px;height:12px;background:#555;border-radius:6px;overflow:hidden;margin:4px auto"><div id="hePb" style="height:100%;width:100%;background:#66bb6a"></div></div><div id="hePt" style="font-size:0.9rem;font-weight:bold">HP ${pMax} / ${pMax}</div></div>
           <div style="font-size:1.8rem;font-weight:bold">VS</div>
-          <div><div id="heEm" style="font-size:4.2rem">${enemy}</div><div style="font-size:0.9rem;margin-top:4px">わるもの Lv${eLv}</div><div class="heBar" style="width:120px;height:12px;background:#555;border-radius:6px;overflow:hidden;margin:4px auto"><div id="heEb" style="height:100%;width:100%;background:#ef5350"></div></div></div>
+          <div><div id="heEm" style="font-size:4.2rem">${enemy}</div><div style="font-size:0.9rem;margin-top:4px">${eName} Lv${eLv}</div><div class="heBar" style="width:120px;height:12px;background:#555;border-radius:6px;overflow:hidden;margin:4px auto"><div id="heEb" style="height:100%;width:100%;background:#ef5350"></div></div><div id="heEt" style="font-size:0.9rem;font-weight:bold">HP ${eMax} / ${eMax}</div></div>
         </div>
         <div id="heLog" style="min-height:30px;font-size:1.2rem;font-weight:bold;margin:8px 0">たたかい かいし！</div><div id="heBtns"></div>`;
       const pb = ov.querySelector('#hePb'), eb = ov.querySelector('#heEb'), log = ov.querySelector('#heLog'), em = ov.querySelector('#heEm');
@@ -521,14 +523,14 @@
       const timer = RT().setInterval(() => {
         turn++;
         if (turn % 2 === 1) {
-          const dmg = Math.max(1, Math.round(s.atk * 3 * rnd(0.8, 1.2)));
-          eHp = Math.max(0, eHp - dmg); eb.style.width = (100 * eHp / eMax) + '%';
+          const dmg = Math.max(10, Math.round(s.atk * 10 * rnd(0.8, 1.2)));
+          eHp = Math.max(0, eHp - dmg); eb.style.width = (100 * eHp / eMax) + '%'; ov.querySelector('#heEt').textContent = `HP ${eHp} / ${eMax}`;
           log.textContent = `⚔️ こうげき！ ${dmg} ダメージ！`;
           em.style.transform = 'translateX(8px)'; RT().setTimeout(() => { em.style.transform = ''; }, 120);
         } else {
-          const dmg = Math.max(1, Math.round((eLv * 2 + 2 - s.def * 0.5) * rnd(0.8, 1.2)));
-          pHp = Math.max(0, pHp - dmg); pb.style.width = (100 * pHp / pMax) + '%';
-          log.textContent = `${enemy} の こうげき… ${dmg} ダメージ`;
+          const dmg = Math.max(5, Math.round(eBase * (0.4 + eLv * 0.07) * (1 - Math.min(0.5, s.def * 0.01)) * rnd(0.9, 1.1)));
+          pHp = Math.max(0, pHp - dmg); pb.style.width = (100 * pHp / pMax) + '%'; ov.querySelector('#hePt').textContent = `HP ${pHp} / ${pMax}`;
+          log.textContent = `${enemy} ${eName}の こうげき… ${dmg} ダメージ`;
         }
         if (eHp <= 0 || pHp <= 0 || turn > 60) {
           RT().clearInterval(timer);
