@@ -702,4 +702,12 @@ const GAMES = [
     path: 'games/block-breaker/index.html',
     desc: 'ボールを はねかえして、カラフルな ブロックを ぜんぶ くずそう！',
   },
+  {
+    id: 'space-dodge',
+    title: 'そうすけの ロケットたび',
+    emoji: '🚀',
+    color: '#3949ab',
+    path: 'games/space-dodge/index.html',
+    desc: 'ロケットで うちゅうを すすもう！いんせきを よけて、スターを あつめよう。',
+  },
 ];

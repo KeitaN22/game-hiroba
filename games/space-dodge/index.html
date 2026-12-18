@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの ロケットたび</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #0f2027 0%, #2c5364 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 400px; }
+  .hud { display: flex; justify-content: center; gap: 16px; font-size: 1.05rem; font-weight: bold; color: #111; background: rgba(255,255,255,0.92); border-radius: 16px; padding: 8px 14px; margin-bottom: 10px; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: 0 8px 0 rgba(0,0,0,0.3); touch-action: none; background: #0b0b2a; }
+  .hint { text-align: center; color: #ddd; font-size: .82rem; margin-top: 8px; font-weight: bold; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.82); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud">
+      <span>⭐ スター: <span id="stars">0</span></span>
+      <span>🚀 きょり: <span id="dist">0</span>m</span>
+      <span>❤️ <span id="lives">3</span></span>
+    </div>
+    <canvas id="cv" width="360" height="480"></canvas>
+    <div class="hint">ゆびを よこに うごかして ロケットを うごかそう！ （←→キーでも OK）</div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🚀 ロケットたび</h2>
+      <p>
+        うちゅうを ロケットで すすもう！<br>
+        ☄️ いんせきを よけて、⭐ スターを あつめよう。<br>
+        いんせきに 3かい あたったら おしまい。<br>
+        スターは 10てん、とんだ きょりも てんに なるよ！
+      </p>
+      <button class="big-btn" id="startBtn">▶ しゅっぱつ</button>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <h2>💥 ロケットが こわれた！</h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=9"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+    const cv = $('cv'), ctx = cv.getContext('2d'), W = 360, H = 480, SY = H - 60;
+    let sx, objs, stars, lives, dist, playing = false, loop = null, last = 0, spawnT = 0, inv = 0, left = false, right = false, bg = [], time = 0;
+    for (let i = 0; i < 40; i++) bg.push({ x: Math.random() * W, y: Math.random() * H, s: 0.5 + Math.random() * 1.5 });
+
+    function score() { return stars * 10 + Math.floor(dist / 10); }
+    function tick() {
+      const now = Date.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
+      const speed = 150 + Math.min(260, dist * 0.12);
+      dist += speed * dt * 0.2;
+      if (left) sx -= 280 * dt; if (right) sx += 280 * dt;
+      sx = Math.max(20, Math.min(W - 20, sx));
+      spawnT -= dt;
+      if (spawnT <= 0) {
+        spawnT = Math.max(0.28, 0.75 - dist / 4000) * (0.7 + Math.random() * 0.6);
+        const star = Math.random() < 0.3;
+        objs.push({ x: 20 + Math.random() * (W - 40), y: -30, e: star ? '⭐' : '☄️', star, r: star ? 16 : 18, vy: speed * (0.9 + Math.random() * 0.4) });
+      }
+      objs.forEach(o => o.y += o.vy * dt);
+      bg.forEach(b => { b.y += b.s * speed * dt * 0.4; if (b.y > H) { b.y = 0; b.x = Math.random() * W; } });
+      inv = Math.max(0, inv - dt);
+      for (let i = objs.length - 1; i >= 0; i--) {
+        const o = objs[i];
+        if (o.y > H + 30) { objs.splice(i, 1); continue; }
+        if (Math.hypot(o.x - sx, o.y - SY) < o.r + 14) {
+          objs.splice(i, 1);
+          if (o.star) { stars++; GameAudio.playClearFanfare(); }
+          else if (inv <= 0) { lives--; inv = 1.2; GameAudio.playFailBuzz(); if (lives <= 0) { render(); end(); return; } }
+        }
+      }
+      render();
+    }
+    function render() {
+      $('stars').textContent = stars; $('dist').textContent = Math.floor(dist); $('lives').textContent = lives;
+      ctx.fillStyle = '#0b0b2a'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#fff'; bg.forEach(b => ctx.fillRect(b.x, b.y, b.s * 1.5, b.s * 1.5 + 2));
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '34px sans-serif';
+      objs.forEach(o => ctx.fillText(o.e, o.x, o.y));
+      if (inv <= 0 || Math.floor(time * 10) % 2) { ctx.font = '40px sans-serif'; ctx.fillText('🚀', sx, SY); }
+    }
+    function end() {
+      playing = false; clearInterval(loop); GameAudio.stopBGM();
+      const sc = score();
+      $('endText').textContent = `スター ${stars}こ ＋ ${Math.floor(dist)}m ＝ ${sc}てん！`;
+      $('endOverlay').classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'space-dodge', score: sc, higherIsBetter: true, unit: 'てん', title: '🚀 ロケットたび ランキング' });
+    }
+    function start() {
+      sx = W / 2; objs = []; stars = 0; lives = 3; dist = 0; spawnT = 0.5; inv = 0; time = 0;
+      $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
+      playing = true; last = Date.now(); GameAudio.playBGM(); clearInterval(loop); loop = setInterval(tick, 16);
+    }
+    function px(e) { const r = cv.getBoundingClientRect(); sx = (e.clientX - r.left) * W / r.width; }
+    cv.addEventListener('pointermove', (e) => { if (playing) px(e); });
+    cv.addEventListener('pointerdown', (e) => { if (playing) px(e); });
+    window.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'a') { left = true; e.preventDefault(); } if (e.key === 'ArrowRight' || e.key === 'd') { right = true; e.preventDefault(); } });
+    window.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'a') left = false; if (e.key === 'ArrowRight' || e.key === 'd') right = false; });
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
+    sx = W / 2; objs = []; stars = 0; lives = 3; dist = 0; render();
+  </script>
+</body>
+</html>
