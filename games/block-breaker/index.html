@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの ブロックくずし</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 400px; }
+  .hud { display: flex; justify-content: center; gap: 16px; font-size: 1.05rem; font-weight: bold; color: #111; background: rgba(255,255,255,0.92); border-radius: 16px; padding: 8px 14px; margin-bottom: 10px; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: 0 8px 0 rgba(0,0,0,0.3); touch-action: none; background: #1b1b3a; }
+  .hint { text-align: center; color: #eee; font-size: .82rem; margin-top: 8px; font-weight: bold; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.8); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud">
+      <span>⭐ てん: <span id="score">0</span></span>
+      <span>❤️ <span id="lives">3</span></span>
+      <span>🧱 ステージ <span id="stage">1</span></span>
+    </div>
+    <canvas id="cv" width="360" height="480"></canvas>
+    <div class="hint">ゆびを よこに うごかして ボールを はねかえそう！ （←→キーでも OK）</div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🧱 ブロックくずし</h2>
+      <p>
+        ボールを バーで はねかえして、ブロックを ぜんぶ くずそう！<br>
+        ボールを おとすと ❤️が へるよ。3かい おとしたら おしまい。<br>
+        ぜんぶ くずすと つぎの ステージ！<br>
+        タップで ボールを はっしゃ！
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <h2>💥 ゲームオーバー</h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=9"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+    const cv = $('cv'), ctx = cv.getContext('2d'), W = 360, H = 480;
+    const PW = 70, PH = 12, PY = H - 36, BR = 7, COLS = 8, BW = 40, BH = 18, GAP = 4, OX = (W - (COLS * (BW + GAP) - GAP)) / 2;
+    const COLORS = ['#ef5350', '#ff9800', '#fdd835', '#66bb6a', '#42a5f5', '#ab47bc'];
+    let px, ball, bricks, score, lives, stage, playing = false, loop = null, last = 0, left = false, right = false, stuck = true;
+
+    function makeBricks() {
+      bricks = []; const rows = Math.min(6, 3 + stage);
+      for (let r = 0; r < rows; r++) for (let c = 0; c < COLS; c++) {
+        if (stage > 1 && (r + c + stage) % 7 === 0) continue;
+        bricks.push({ x: OX + c * (BW + GAP), y: 50 + r * (BH + GAP), c: COLORS[r % COLORS.length], hp: 1 });
+      }
+    }
+    function resetBall() { stuck = true; ball = { x: px, y: PY - BR - 1, vx: 0, vy: 0 }; }
+    function launch() { if (!stuck) return; stuck = false; const sp = 230 + stage * 20; const a = (-60 - Math.random() * 60) * Math.PI / 180; ball.vx = Math.cos(a) * sp; ball.vy = Math.sin(a) * sp; }
+
+    function tick() {
+      const now = Date.now(), dt = Math.min(0.03, (now - last) / 1000); last = now;
+      if (left) px -= 330 * dt; if (right) px += 330 * dt;
+      px = Math.max(PW / 2, Math.min(W - PW / 2, px));
+      if (stuck) { ball.x = px; ball.y = PY - BR - 1; }
+      else {
+        ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+        if (ball.x < BR) { ball.x = BR; ball.vx = Math.abs(ball.vx); }
+        if (ball.x > W - BR) { ball.x = W - BR; ball.vx = -Math.abs(ball.vx); }
+        if (ball.y < BR) { ball.y = BR; ball.vy = Math.abs(ball.vy); }
+        if (ball.vy > 0 && ball.y + BR >= PY && ball.y + BR <= PY + PH + 8 && Math.abs(ball.x - px) <= PW / 2 + BR) {
+          const rel = (ball.x - px) / (PW / 2); const sp = Math.min(520, Math.hypot(ball.vx, ball.vy) * 1.01);
+          const a = (-90 + rel * 60) * Math.PI / 180; ball.vx = Math.cos(a) * sp; ball.vy = Math.sin(a) * sp; ball.y = PY - BR; GameAudio.playClickTick();
+        }
+        for (let i = 0; i < bricks.length; i++) {
+          const b = bricks[i];
+          if (ball.x + BR > b.x && ball.x - BR < b.x + BW && ball.y + BR > b.y && ball.y - BR < b.y + BH) {
+            const ox = Math.min(ball.x + BR - b.x, b.x + BW - (ball.x - BR)), oy = Math.min(ball.y + BR - b.y, b.y + BH - (ball.y - BR));
+            if (ox < oy) ball.vx *= -1; else ball.vy *= -1;
+            bricks.splice(i, 1); score += 10; $('score').textContent = score; GameAudio.playClearFanfare(); break;
+          }
+        }
+        if (ball.y > H + 10) {
+          lives--; $('lives').textContent = lives; GameAudio.playFailBuzz();
+          if (lives <= 0) { end(); return; } resetBall();
+        }
+        if (bricks.length === 0) { stage++; $('stage').textContent = stage; score += 50; $('score').textContent = score; makeBricks(); resetBall(); }
+      }
+      draw();
+    }
+    function draw() {
+      ctx.fillStyle = '#1b1b3a'; ctx.fillRect(0, 0, W, H);
+      bricks.forEach(b => { ctx.fillStyle = b.c; ctx.beginPath(); ctx.roundRect(b.x, b.y, BW, BH, 4); ctx.fill(); });
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(px - PW / 2, PY, PW, PH, 6); ctx.fill();
+      ctx.fillStyle = '#ffee58'; ctx.beginPath(); ctx.arc(ball.x, ball.y, BR, 0, 7); ctx.fill();
+      if (stuck && playing) { ctx.fillStyle = '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('タップで はっしゃ！', W / 2, H / 2 + 60); }
+    }
+    function end() {
+      playing = false; clearInterval(loop); GameAudio.stopBGM();
+      $('endText').textContent = `${score}てん！（ステージ ${stage}）`;
+      $('endOverlay').classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'block-breaker', score, higherIsBetter: true, unit: 'てん', title: '🧱 ブロックくずし ランキング' });
+    }
+    function start() {
+      score = 0; lives = 3; stage = 1; px = W / 2; $('score').textContent = '0'; $('lives').textContent = '3'; $('stage').textContent = '1';
+      makeBricks(); resetBall();
+      $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
+      playing = true; last = Date.now(); GameAudio.playBGM(); clearInterval(loop); loop = setInterval(tick, 16);
+    }
+    function pointerX(e) { const r = cv.getBoundingClientRect(); px = (e.clientX - r.left) * W / r.width; }
+    cv.addEventListener('pointermove', (e) => { if (playing) pointerX(e); });
+    cv.addEventListener('pointerdown', (e) => { if (!playing) return; pointerX(e); launch(); });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a') { left = true; e.preventDefault(); }
+      if (e.key === 'ArrowRight' || e.key === 'd') { right = true; e.preventDefault(); }
+      if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); if (playing) launch(); }
+    });
+    window.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'a') left = false; if (e.key === 'ArrowRight' || e.key === 'd') right = false; });
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
+    px = W / 2; stage = 1; makeBricks(); resetBall(); draw();
+  </script>
+</body>
+</html>

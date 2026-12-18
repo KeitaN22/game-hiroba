@@ -4,7 +4,7 @@
     if (window.Hero) { resolve(); return; }
     try {
       const s = document.createElement('script');
-      s.src = document.currentScript.src.replace(/leaderboard\.js.*$/, 'hero.js?v=17');
+      s.src = document.currentScript.src.replace(/leaderboard\.js.*$/, 'hero.js?v=18');
       s.onload = resolve; s.onerror = resolve;
       document.head.appendChild(s);
     } catch (e) { resolve(); }

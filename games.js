@@ -694,4 +694,12 @@ const GAMES = [
     path: 'games/house-tycoon/index.html',
     desc: 'コンビニで おかねを かせいで、ボロいえから おしろまで、どんどん いい おうちを かおう！',
   },
+  {
+    id: 'block-breaker',
+    title: 'そうすけの ブロックくずし',
+    emoji: '🧱',
+    color: '#7e57c2',
+    path: 'games/block-breaker/index.html',
+    desc: 'ボールを はねかえして、カラフルな ブロックを ぜんぶ くずそう！',
+  },
 ];
