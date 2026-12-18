@@ -50,7 +50,7 @@
     // ひくい ほうが よい（じかん など）
     'grow-plant': { max: 180 }, 'hero-battle': { max: 180 }, 'keycap-clean': { max: 180 }, 'mama-sleep': { max: 180 }, 'mario': { max: 180 },
     'maze-cheese': { max: 180 }, 'missile-attack': { max: 180 }, 'piano-play': { max: 120 }, 'prison-escape': { max: 300 },
-    'red-green-light': { max: 180 }, 'secret-tunnels': { max: 300 }, 'suika-wari': { max: 120 }, 'timer-stop': { max: 2 },
+    'red-green-light': { max: 180 }, 'secret-tunnels': { max: 300 }, 'suika-wari': { max: 120 }, 'timer-stop': { max: 2 }, 'memory-match': { max: 90 },
   };
 
   const DEFAULT_EQ = { weapon: 'w0', head: 'h0', body: 'b0', arms: 'r0', legs: 'l0' };

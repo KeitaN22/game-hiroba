@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの おなじカードさがし</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 420px; }
+  .hud { display: flex; justify-content: center; gap: 16px; font-size: 1.05rem; font-weight: bold; background: rgba(255,255,255,0.92); border-radius: 16px; padding: 8px 14px; margin-bottom: 10px; flex-wrap: wrap; }
+  .msg { text-align: center; min-height: 28px; font-size: 1.15rem; font-weight: bold; margin-bottom: 6px; color: #4a2c7a; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .card { aspect-ratio: 1; perspective: 600px; cursor: pointer; border: none; background: none; padding: 0; touch-action: manipulation; }
+  .inner { position: relative; width: 100%; height: 100%; transition: transform 0.35s; transform-style: preserve-3d; }
+  .card.open .inner, .card.done .inner { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; border-radius: 16px; display: flex; align-items: center; justify-content: center; backface-visibility: hidden; box-shadow: 0 5px 0 rgba(0,0,0,0.2); }
+  .back { background: linear-gradient(135deg, #7b5cff, #4aa3ff); font-size: 2rem; color: #fff; }
+  .front { background: #fff; font-size: 2.6rem; transform: rotateY(180deg); }
+  .card.done .front { background: #e8f5e9; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.8); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud">
+      <span>⏱ <span id="time">0</span>びょう</span>
+      <span>❌ まちがい <span id="miss">0</span></span>
+      <span>✅ <span id="pairs">0</span> / 8</span>
+    </div>
+    <div class="msg" id="msg">&nbsp;</div>
+    <div class="grid" id="grid"></div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🃏 おなじカードさがし</h2>
+      <p>
+        カードを 2まい めくって、おなじ え を さがそう！<br>
+        おなじなら そのまま。ちがうと もどっちゃう。<br>
+        ぜんぶ みつけるまでの はやさで しょうぶ！<br>
+        （まちがいは 1かいで 2びょう プラス）
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <h2>🎉 ぜんぶ みつけた！</h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=8"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+
+    const EMOJIS = ['🐶', '🐱', '🐰', '🐻', '🐼', '🦊', '🐸', '🐵', '🦁', '🐯', '🐷', '🐧'];
+    let cards = [], first = null, lock = false, miss = 0, pairs = 0, startAt = 0, clock = null, playing = false;
+
+    function build() {
+      const picks = EMOJIS.slice().sort(() => Math.random() - 0.5).slice(0, 8);
+      const deck = picks.concat(picks).sort(() => Math.random() - 0.5);
+      const g = $('grid'); g.innerHTML = ''; cards = [];
+      deck.forEach((e, i) => {
+        const b = document.createElement('button');
+        b.className = 'card';
+        b.innerHTML = `<div class="inner"><div class="face back">❓</div><div class="face front">${e}</div></div>`;
+        b.addEventListener('click', () => flip(i));
+        g.appendChild(b); cards.push({ el: b, e, done: false });
+      });
+    }
+    function say(t) { $('msg').textContent = t; }
+    function flip(i) {
+      if (!playing || lock) return;
+      const c = cards[i];
+      if (c.done || first === i) return;
+      c.el.classList.add('open'); GameAudio.playClickTick();
+      if (first === null) { first = i; return; }
+      const a = cards[first], b = c;
+      if (a.e === b.e) {
+        a.done = b.done = true; a.el.classList.add('done'); b.el.classList.add('done');
+        pairs++; $('pairs').textContent = pairs; first = null; say('⭕ おなじ！'); GameAudio.playClearFanfare();
+        if (pairs === 8) finish();
+      } else {
+        miss++; $('miss').textContent = miss; lock = true; say('❌ ちがうよ');
+        const f = first; first = null;
+        setTimeout(() => { cards[f].el.classList.remove('open'); b.el.classList.remove('open'); lock = false; say(' '); }, 850);
+      }
+    }
+    function elapsed() { return (Date.now() - startAt) / 1000; }
+    function finish() {
+      playing = false; clearInterval(clock);
+      const t = Math.round((elapsed() + miss * 2) * 10) / 10;
+      GameAudio.stopBGM();
+      $('endText').textContent = `${Math.floor(elapsed())}びょう ＋ まちがい ${miss}かい（+${miss * 2}びょう）＝ ${t}びょう！`;
+      setTimeout(() => {
+        $('endOverlay').classList.remove('hide');
+        Leaderboard.showRankFlow({ gameId: 'memory-match', score: t, higherIsBetter: false, unit: 'びょう', title: '🃏 おなじカードさがし ランキング' });
+      }, 600);
+    }
+    function start() {
+      clearInterval(clock);
+      miss = 0; pairs = 0; first = null; lock = false;
+      $('miss').textContent = '0'; $('pairs').textContent = '0'; $('time').textContent = '0'; say(' ');
+      build();
+      $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
+      playing = true; startAt = Date.now(); GameAudio.playBGM();
+      clock = setInterval(() => { $('time').textContent = Math.floor(elapsed()); }, 250);
+    }
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
+    build();
+  </script>
+</body>
+</html>

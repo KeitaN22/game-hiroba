@@ -622,4 +622,12 @@ const GAMES = [
     path: 'games/crossy-road/index.html',
     desc: 'くるまを よけて、かわを まるたで わたって、どこまで すすめるかな？',
   },
+  {
+    id: 'memory-match',
+    title: 'そうすけの おなじカードさがし',
+    emoji: '🃏',
+    color: '#9575cd',
+    path: 'games/memory-match/index.html',
+    desc: 'カードを めくって、おなじ どうぶつの ペアを ぜんぶ みつけよう！はやさで しょうぶ。',
+  },
 ];
