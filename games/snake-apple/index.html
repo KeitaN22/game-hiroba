@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの へびさんゲーム</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #c1ffd7 0%, #5ee7a0 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 400px; }
+  .hud { display: flex; justify-content: center; gap: 18px; font-size: 1.1rem; font-weight: bold; background: rgba(255,255,255,0.92); border-radius: 16px; padding: 8px 14px; margin-bottom: 10px; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: 0 8px 0 rgba(0,0,0,0.25); touch-action: none; }
+  .pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 6px; justify-content: center; margin-top: 12px; }
+  .pad button { height: 54px; font-size: 1.7rem; border: none; border-radius: 14px; background: #FF9A56; color: #fff; box-shadow: 0 5px 0 #c96e2e; cursor: pointer; touch-action: manipulation; user-select: none; }
+  .pad button:active { transform: translateY(3px); box-shadow: 0 2px 0 #c96e2e; }
+  .hint { text-align: center; color: #1b5e3a; font-size: 0.82rem; margin-top: 8px; font-weight: bold; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.8); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud">
+      <span>🍎 たべた かず: <span id="score">0</span></span>
+      <span>🐍 ながさ: <span id="len">3</span></span>
+    </div>
+    <canvas id="cv" width="360" height="360"></canvas>
+    <div class="pad">
+      <span></span><button data-d="up">⬆️</button><span></span>
+      <button data-d="left">⬅️</button><button data-d="down">⬇️</button><button data-d="right">➡️</button>
+    </div>
+    <div class="hint">やじるしキー・ボタン・がめんを なぞって へびを うごかそう</div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🐍 へびさんゲーム</h2>
+      <p>
+        へびを うごかして 🍎 りんごを たべよう！<br>
+        たべるたびに へびが ながく なって、はやく なるよ。<br>
+        かべや じぶんの からだに ぶつかったら おしまい！
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <h2>💥 ぶつかった！</h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=9"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+
+    const N = 15, S = 24, cv = $('cv'), ctx = cv.getContext('2d');
+    let snake, dir, nextDir, apple, score, playing = false, timer = null;
+    const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+    function placeApple() {
+      let p;
+      do { p = { x: Math.floor(Math.random() * N), y: Math.floor(Math.random() * N) }; } while (snake.some(s => s.x === p.x && s.y === p.y));
+      apple = p;
+    }
+    function setDir(d) {
+      if (!playing) return;
+      const [dx, dy] = DIRS[d];
+      if (dx === -dir[0] && dy === -dir[1]) return; // まうしろには いけない
+      nextDir = [dx, dy];
+    }
+    function speedMs() { return Math.max(70, 190 - score * 6); }
+
+    function step() {
+      dir = nextDir;
+      const head = { x: snake[0].x + dir[0], y: snake[0].y + dir[1] };
+      if (head.x < 0 || head.y < 0 || head.x >= N || head.y >= N || snake.some(s => s.x === head.x && s.y === head.y)) { die(); return; }
+      snake.unshift(head);
+      if (head.x === apple.x && head.y === apple.y) {
+        score++; $('score').textContent = score; GameAudio.playClearFanfare(); placeApple();
+        restartTimer();
+      } else snake.pop();
+      $('len').textContent = snake.length;
+      draw();
+    }
+    function restartTimer() { clearInterval(timer); timer = setInterval(step, speedMs()); }
+
+    function draw() {
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        ctx.fillStyle = (x + y) % 2 ? '#a5d86b' : '#b2e078'; ctx.fillRect(x * S, y * S, S, S);
+      }
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '20px sans-serif'; ctx.fillText('🍎', apple.x * S + S / 2, apple.y * S + S / 2 + 1);
+      snake.forEach((s, i) => {
+        if (i === 0) { ctx.font = '22px sans-serif'; ctx.fillText('🐍', s.x * S + S / 2, s.y * S + S / 2 + 1); return; }
+        ctx.fillStyle = i % 2 ? '#2e9e44' : '#3fbf5a';
+        ctx.beginPath(); ctx.roundRect(s.x * S + 2, s.y * S + 2, S - 4, S - 4, 7); ctx.fill();
+      });
+    }
+
+    function die() {
+      playing = false; clearInterval(timer);
+      GameAudio.stopBGM(); GameAudio.playFailBuzz();
+      $('endText').textContent = `りんごを ${score}こ たべたよ！`;
+      $('endOverlay').classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'snake-apple', score, higherIsBetter: true, unit: 'こ', title: '🐍 へびさんゲーム ランキング' });
+    }
+    function start() {
+      snake = [{ x: 7, y: 7 }, { x: 6, y: 7 }, { x: 5, y: 7 }];
+      dir = [1, 0]; nextDir = [1, 0]; score = 0;
+      $('score').textContent = '0'; $('len').textContent = '3';
+      placeApple();
+      $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
+      playing = true; GameAudio.playBGM(); draw(); restartTimer();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      const d = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' }[e.key];
+      if (d) { e.preventDefault(); setDir(d); }
+    });
+    document.querySelectorAll('.pad button').forEach(b => b.addEventListener('pointerdown', (e) => { e.preventDefault(); setDir(b.dataset.d); }));
+    let sx = 0, sy = 0;
+    cv.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; });
+    cv.addEventListener('pointerup', (e) => {
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+      if (Math.abs(dx) > Math.abs(dy)) setDir(dx > 0 ? 'right' : 'left'); else setDir(dy > 0 ? 'down' : 'up');
+    });
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
+    snake = [{ x: 7, y: 7 }, { x: 6, y: 7 }, { x: 5, y: 7 }]; placeApple(); draw();
+  </script>
+</body>
+</html>

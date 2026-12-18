@@ -638,4 +638,12 @@ const GAMES = [
     path: 'games/dig-treasure/index.html',
     desc: 'おうちの にわの つちを ほって、たからばこを みつけよう！おかしと おかねと けいけんち 100 が もらえるよ。',
   },
+  {
+    id: 'snake-apple',
+    title: 'そうすけの へびさんゲーム',
+    emoji: '🐍',
+    color: '#43a047',
+    path: 'games/snake-apple/index.html',
+    desc: 'へびを うごかして りんごを たべよう！たべるほど ながく、はやく なるよ。',
+  },
 ];
