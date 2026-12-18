@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの どうろ わたり</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(135deg, #a8e063 0%, #56ab2f 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 380px; }
+  .hud { display: flex; justify-content: center; gap: 18px; font-size: 1.1rem; font-weight: bold; background: rgba(255,255,255,0.92); border-radius: 16px; padding: 8px 14px; margin-bottom: 10px; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: 0 8px 0 rgba(0,0,0,0.25); touch-action: none; background: #7cc752; }
+  .pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 6px; justify-content: center; margin-top: 12px; }
+  .pad button { height: 54px; font-size: 1.7rem; border: none; border-radius: 14px; background: #FF9A56; color: #fff; box-shadow: 0 5px 0 #c96e2e; cursor: pointer; touch-action: manipulation; user-select: none; }
+  .pad button:active { transform: translateY(3px); box-shadow: 0 2px 0 #c96e2e; }
+  .hint { text-align: center; color: #1e4d10; font-size: 0.82rem; margin-top: 8px; font-weight: bold; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.78); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud">
+      <span>🐔 すすんだ: <span id="score">0</span></span>
+      <span>⭐ ベスト: <span id="best">0</span></span>
+    </div>
+    <canvas id="cv" width="360" height="480"></canvas>
+    <div class="pad">
+      <span></span><button data-d="up">⬆️</button><span></span>
+      <button data-d="left">⬅️</button><button data-d="down">⬇️</button><button data-d="right">➡️</button>
+    </div>
+    <div class="hint">やじるしキー・ボタン・がめんを なぞる／タップ で ぴょん！ ゆっくりしてると うしろから おいつかれるよ</div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🐔 どうろ わたり</h2>
+      <p>
+        ニワトリを うごかして、どんどん まえに すすもう！<br>
+        🚗 くるまに ぶつかったら おしまい。<br>
+        🌊 かわは 🪵 のっても おちたら おしまい。<br>
+        ゆっくりしてると うしろから おいつかれるよ！
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <h2 id="endTitle">💥 おしまい！</h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=8"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+
+    const cv = $('cv'), ctx = cv.getContext('2d');
+    const COLS = 9, T = 40, VIS = 12, W = COLS * T, H = VIS * T;
+    const P = COLS + 8; // くるくる まわる ながさ
+    const CARS = ['🚗', '🚙', '🚕', '🚓', '🚌', '🚚'];
+
+    let lanes = {}, maxLane = -1, hero, camY, score, playing = false, timer = null, lastT = 0, best = Number(localStorage.getItem('soutaCrossyBest') || 0);
+    $('best').textContent = best;
+
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const ri = (a, b) => Math.floor(rnd(a, b + 1));
+
+    function makeLane(r) {
+      let type;
+      if (r < 3) type = 'grass';
+      else {
+        const prev = lanes[r - 1] && lanes[r - 1].type, prev2 = lanes[r - 2] && lanes[r - 2].type;
+        const x = Math.random();
+        type = x < 0.3 ? 'grass' : x < 0.75 ? 'road' : 'river';
+        if (type === 'river' && prev === 'river' && prev2 === 'river') type = 'grass';
+        if (type === 'road' && prev === 'road' && prev2 === 'road') type = 'grass';
+      }
+      const L = { type, r, objs: [], trees: new Set() };
+      if (type === 'grass') {
+        const n = r < 3 ? 0 : ri(1, 4);
+        for (let i = 0; i < n; i++) { const c = ri(0, COLS - 1); if (r > 2 || c !== 4) L.trees.add(c); }
+        if (r < 3) { L.trees.add(0); L.trees.add(COLS - 1); }
+      } else {
+        L.dir = Math.random() < 0.5 ? 1 : -1;
+        if (type === 'road') {
+          L.speed = rnd(1.6, 4.2);
+          const n = ri(2, 3);
+          for (let i = 0; i < n; i++) {
+            const truck = Math.random() < 0.3;
+            L.objs.push({ x: -4 + (i * P) / n + rnd(0, 1.2), w: truck ? 2 : 1.2, e: truck ? (Math.random() < 0.5 ? '🚌' : '🚚') : CARS[ri(0, 3)] });
+          }
+        } else {
+          L.speed = rnd(0.9, 1.9);
+          const n = 3;
+          for (let i = 0; i < n; i++) L.objs.push({ x: -4 + (i * P) / n + rnd(0, 0.8), w: rnd(2.2, 3.2) });
+        }
+      }
+      lanes[r] = L;
+      return L;
+    }
+    function ensureLanes() { while (maxLane < hero.r + VIS + 3) makeLane(++maxLane); }
+
+    function laneAt(r) { return lanes[r]; }
+    function onLog(L, cx) { return L.objs.find(o => cx >= o.x && cx <= o.x + o.w); }
+
+    function die(reason) {
+      if (!playing) return;
+      playing = false; clearInterval(timer);
+      GameAudio.stopBGM(); GameAudio.playFailBuzz();
+      hero.dead = reason; draw();
+      if (score > best) { best = score; localStorage.setItem('soutaCrossyBest', best); $('best').textContent = best; }
+      $('endTitle').textContent = reason === 'car' ? '💥 くるまに ぶつかった！' : reason === 'water' ? '💦 かわに おちた！' : '🐔 おいつかれた！';
+      $('endText').textContent = `${score}マス すすんだよ！`;
+      $('endOverlay').classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'crossy-road', score, higherIsBetter: true, unit: 'マス', title: '🐔 どうろ わたり ランキング' });
+    }
+
+    function hop(dx, dy) {
+      if (!playing) return;
+      let nr = hero.r + dy, nx = hero.x + dx;
+      if (dy === 0 && dx !== 0 && laneAt(hero.r).type !== 'river') nx = Math.round(hero.x) + dx;
+      if (nr < Math.floor(camY) - 0) return;
+      const L = laneAt(nr); if (!L) return;
+      if (L.type !== 'river') {
+        nx = Math.round(nx);
+        if (nx < 0 || nx > COLS - 1) return;
+        if (L.type === 'grass' && L.trees.has(nx)) return;
+      } else if (dx !== 0) { /* かわの うえで よこいどう：しばらく おちない */ }
+      if (L.type === 'river' && dy !== 0) nx = hero.x; // かわへ はいるときは そのまま
+      if (L.type === 'river' && dy !== 0 && laneAt(hero.r).type !== 'river') nx = Math.round(hero.x);
+      hero.r = nr; hero.x = nx; hero.moved = true;
+      GameAudio.playClickTick();
+      if (hero.r > score) { score = hero.r; $('score').textContent = score; }
+      ensureLanes();
+      check();
+    }
+
+    function check() {
+      const L = laneAt(hero.r); if (!L || !playing) return;
+      const cx = hero.x + 0.5;
+      if (L.type === 'road') {
+        for (const o of L.objs) if (cx > o.x - 0.15 && cx < o.x + o.w + 0.15) { die('car'); return; }
+      } else if (L.type === 'river') {
+        if (cx < 0 || cx > COLS) { die('water'); return; }
+        if (!onLog(L, cx)) { die('water'); return; }
+      }
+    }
+
+    function tick() {
+      const now = Date.now();
+      const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+      if (!playing) return;
+      // くるま・まるた
+      for (let r = Math.floor(camY) - 1; r <= camY + VIS + 2; r++) {
+        const L = lanes[r]; if (!L || !L.objs.length) continue;
+        for (const o of L.objs) {
+          o.x += L.dir * L.speed * dt;
+          if (L.dir > 0 && o.x > COLS + 4) o.x -= P;
+          if (L.dir < 0 && o.x < -4) o.x += P;
+        }
+      }
+      // まるたに のってる
+      const L = laneAt(hero.r);
+      if (L.type === 'river') hero.x += L.dir * L.speed * dt;
+      check();
+      // かめら（ゆっくり おいかけてくる）
+      if (hero.moved) {
+        const rate = 0.28 + Math.min(0.5, score * 0.004);
+        camY += rate * dt;
+      }
+      camY = Math.max(camY, hero.r - 4);
+      if (hero.r < camY - 0.6) die('catch');
+      // ひょうじの いち
+      hero.vx += (hero.x - hero.vx) * Math.min(1, dt * 18);
+      hero.vy += (hero.r - hero.vy) * Math.min(1, dt * 18);
+      draw();
+    }
+
+    function ry(r) { return H - (r - camY + 1) * T; }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      for (let r = Math.floor(camY) - 1; r <= camY + VIS + 1; r++) {
+        const L = lanes[r]; if (!L) continue;
+        const y = ry(r);
+        if (L.type === 'grass') { ctx.fillStyle = r % 2 ? '#7cc752' : '#86d05b'; ctx.fillRect(0, y, W, T); }
+        else if (L.type === 'road') {
+          ctx.fillStyle = '#4a4f57'; ctx.fillRect(0, y, W, T);
+          ctx.fillStyle = 'rgba(255,255,255,0.55)';
+          for (let x = 0; x < W; x += 40) ctx.fillRect(x + 8, y + T / 2 - 1.5, 22, 3);
+        } else { ctx.fillStyle = '#3fa7e0'; ctx.fillRect(0, y, W, T); ctx.fillStyle = 'rgba(255,255,255,0.18)'; for (let x = 10; x < W; x += 60) ctx.fillRect(x + (r * 17) % 30, y + 10, 24, 3); }
+      }
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (let r = Math.floor(camY) - 1; r <= camY + VIS + 1; r++) {
+        const L = lanes[r]; if (!L) continue;
+        const y = ry(r);
+        if (L.type === 'grass') {
+          ctx.font = '30px sans-serif';
+          L.trees.forEach(c => ctx.fillText('🌲', c * T + T / 2, y + T / 2 + 2));
+        } else if (L.type === 'river') {
+          L.objs.forEach(o => {
+            ctx.fillStyle = '#8d5a2b'; ctx.beginPath(); ctx.roundRect(o.x * T, y + 5, o.w * T, T - 10, 10); ctx.fill();
+            ctx.fillStyle = '#b07a43'; ctx.beginPath(); ctx.roundRect(o.x * T + 4, y + 9, o.w * T - 8, 8, 4); ctx.fill();
+          });
+        } else {
+          ctx.font = `${Math.round(T * 0.85)}px sans-serif`;
+          L.objs.forEach(o => {
+            const cx = (o.x + o.w / 2) * T, cy = y + T / 2 + 2;
+            ctx.save(); ctx.translate(cx, cy); if (L.dir > 0) ctx.scale(-1, 1); ctx.fillText(o.e, 0, 0); ctx.restore();
+          });
+        }
+      }
+      if (hero) {
+        const hx = hero.vx * T + T / 2, hy = ry(hero.vy) + T / 2;
+        ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(hx, hy + 12, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.font = '32px sans-serif';
+        ctx.fillText(hero.dead ? (hero.dead === 'water' ? '💦' : '💥') : '🐔', hx, hy);
+      }
+    }
+
+    function start() {
+      clearInterval(timer);
+      lanes = {}; maxLane = -1; score = 0; $('score').textContent = '0';
+      hero = { r: 0, x: 4, vx: 4, vy: 0, dead: null }; camY = 0;
+      ensureLanes();
+      $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
+      playing = true; lastT = Date.now(); GameAudio.playBGM();
+      timer = setInterval(tick, 16);
+    }
+
+    const DIRS = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0] };
+    const go = (d) => hop(DIRS[d][0], DIRS[d][1]);
+    window.addEventListener('keydown', (e) => {
+      const d = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' }[e.key];
+      if (d) { e.preventDefault(); go(d); }
+    });
+    document.querySelectorAll('.pad button').forEach(b => b.addEventListener('pointerdown', (e) => { e.preventDefault(); go(b.dataset.d); }));
+    let sx = 0, sy = 0;
+    cv.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; });
+    cv.addEventListener('pointerup', (e) => {
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.abs(dx) < 15 && Math.abs(dy) < 15) { go('up'); return; }
+      if (Math.abs(dx) > Math.abs(dy)) go(dx > 0 ? 'right' : 'left'); else go(dy > 0 ? 'down' : 'up');
+    });
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
+
+    // スタートまえの がめん
+    lanes = {}; maxLane = -1; hero = { r: 0, x: 4, vx: 4, vy: 0, dead: null }; camY = 0; ensureLanes(); draw();
+  </script>
+</body>
+</html>

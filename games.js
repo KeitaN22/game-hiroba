@@ -614,4 +614,12 @@ const GAMES = [
     path: 'games/tetris/index.html',
     desc: 'おちてくる ブロックを つんで、よこ いっれつを そろえて けそう！',
   },
+  {
+    id: 'crossy-road',
+    title: 'そうすけの どうろ わたり',
+    emoji: '🐔',
+    color: '#66bb6a',
+    path: 'games/crossy-road/index.html',
+    desc: 'くるまを よけて、かわを まるたで わたって、どこまで すすめるかな？',
+  },
 ];
