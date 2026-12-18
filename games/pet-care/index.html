@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの ペットの おせわ</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(180deg, #a1c4fd 0%, #c2e9fb 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 420px; }
+  .hud { display: flex; justify-content: center; gap: 14px; font-size: 1rem; font-weight: bold; background: rgba(255,255,255,0.92); border-radius: 16px; padding: 8px 12px; margin-bottom: 10px; }
+  .room { background: linear-gradient(180deg, #ffe9c7 0 62%, #d7a86e 62%); border-radius: 22px; border: 6px solid #8d6e63; height: 260px; position: relative; overflow: hidden; box-shadow: 0 8px 0 rgba(0,0,0,.2); }
+  .pet { position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%); font-size: 7rem; cursor: pointer; user-select: none; transition: left 1.2s ease-in-out; line-height: 1; }
+  .pet.bounce { animation: bn .5s; }
+  @keyframes bn { 0%,100% { margin-bottom: 0; } 40% { margin-bottom: 40px; } }
+  .bubble { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: #fff; border: 3px solid #555; border-radius: 16px; padding: 6px 12px; font-weight: bold; font-size: .95rem; min-height: 22px; white-space: nowrap; }
+  .fx { position: absolute; font-size: 2rem; pointer-events: none; animation: fx 1s forwards; }
+  @keyframes fx { to { transform: translateY(-80px); opacity: 0; } }
+  .meters { display: grid; gap: 6px; margin: 12px 0; }
+  .m { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.9); border-radius: 12px; padding: 5px 10px; font-weight: bold; font-size: .95rem; }
+  .m .bar { flex: 1; height: 14px; background: #ddd; border-radius: 8px; overflow: hidden; }
+  .m .bar i { display: block; height: 100%; border-radius: 8px; transition: width .3s; }
+  .acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .act { border: none; border-radius: 16px; padding: 10px 2px; font-size: 1.8rem; background: #FF9A56; color: #fff; box-shadow: 0 5px 0 #c96e2e; cursor: pointer; touch-action: manipulation; }
+  .act small { display: block; font-size: .7rem; font-weight: bold; }
+  .act:active { transform: translateY(3px); box-shadow: 0 2px 0 #c96e2e; }
+  .names { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 12px 0; }
+  .pick { font-size: 3rem; background: #fff; border: 4px solid #eee; border-radius: 16px; padding: 8px 12px; cursor: pointer; }
+  .pick.sel { border-color: #ff5252; background: #ffebee; }
+  .card { background: #fff; border-radius: 20px; padding: 16px; text-align: center; box-shadow: 0 6px 0 rgba(0,0,0,.15); }
+  .card h2 { margin: 0 0 6px; color: #c62828; font-size: 1.2rem; }
+  .big { font-size: 1.1rem; font-weight: bold; padding: 12px 22px; border: none; border-radius: 999px; background: #FF9A56; color: #fff; box-shadow: 0 5px 0 #c96e2e; cursor: pointer; }
+  .hide { display: none !important; }
+  .tiny { text-align: center; font-size: .75rem; color: #345; margin-top: 8px; font-weight: bold; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="card" id="pickCard">
+      <h2>🐾 ペットを えらぼう！</h2>
+      <div class="names" id="picks"></div>
+      <button class="big" id="adopt">💕 いっしょに くらす</button>
+    </div>
+
+    <div id="main" class="hide">
+      <div class="hud"><span id="nm">🐶</span><span>🎂 <span id="age">0</span>さい</span><span>💖 なかよし Lv<span id="lv">1</span></span></div>
+      <div class="room" id="room"><div class="bubble" id="say">こんにちは！</div><div class="pet" id="pet">🐶</div></div>
+      <div class="meters">
+        <div class="m">🍙 おなか <div class="bar"><i id="b_food" style="background:#ff9800"></i></div></div>
+        <div class="m">🎾 げんき <div class="bar"><i id="b_fun" style="background:#43a047"></i></div></div>
+        <div class="m">😴 ねむけ <div class="bar"><i id="b_sleep" style="background:#5c6bc0"></i></div></div>
+      </div>
+      <div class="acts">
+        <button class="act" data-a="food">🍙<small>ごはん</small></button>
+        <button class="act" data-a="play">🎾<small>あそぶ</small></button>
+        <button class="act" data-a="sleep">🛏️<small>ねんね</small></button>
+        <button class="act" data-a="wash">🛁<small>おふろ</small></button>
+      </div>
+      <div class="tiny">ペットを タップすると なでられるよ。ほうっておくと さみしがるよ…</div>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../hero.js?v=13"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+
+    const KEY = 'soutaPetCare', PETS = ['🐶', '🐱', '🐰', '🐹', '🐥', '🐻', '🦊', '🐼'];
+    let st; try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { st = null; }
+    let sel = 0;
+    const clamp = (v) => Math.max(0, Math.min(100, v));
+    const save = () => { st.t = Date.now(); localStorage.setItem(KEY, JSON.stringify(st)); };
+
+    function say(t) { $('say').textContent = t; }
+    function fx(e) { const f = document.createElement('div'); f.className = 'fx'; f.textContent = e; f.style.left = (30 + Math.random() * 40) + '%'; f.style.top = '45%'; $('room').appendChild(f); setTimeout(() => f.remove(), 1000); }
+
+    function mood() {
+      if (st.sleeping) return ['😴', 'ぐーぐー…'];
+      if (st.food < 25) return [st.pet, 'おなか すいたよ〜'];
+      if (st.sleep > 75) return [st.pet, 'ねむいなあ…'];
+      if (st.fun < 25) return [st.pet, 'つまんない〜 あそんで！'];
+      if (st.dirty > 70) return [st.pet, 'からだが よごれたよ'];
+      return [st.pet, 'たのしいな！'];
+    }
+    function render() {
+      $('nm').textContent = st.pet; $('age').textContent = st.age; $('lv').textContent = st.love;
+      $('b_food').style.width = st.food + '%'; $('b_fun').style.width = st.fun + '%'; $('b_sleep').style.width = (100 - st.sleep) + '%';
+      const [face, t] = mood(); $('pet').textContent = face; say(t + (st.dirty > 70 && !st.sleeping ? ' 🫧' : ''));
+    }
+    function act(a) {
+      if (st.sleeping && a !== 'sleep') { say('しーっ… ねてるよ'); return; }
+      GameAudio.playClickTick();
+      if (a === 'food') { if (st.food > 90) { say('もう おなか いっぱい！'); return; } st.food = clamp(st.food + 35); fx('🍙'); say('もぐもぐ♪ おいしい！'); }
+      if (a === 'play') { if (st.sleep > 85) { say('ねむくて あそべない…'); return; } st.fun = clamp(st.fun + 30); st.sleep = clamp(st.sleep + 10); st.food = clamp(st.food - 8); fx('🎾'); $('pet').classList.add('bounce'); setTimeout(() => $('pet').classList.remove('bounce'), 500); say('わーい！ たのしい！'); }
+      if (a === 'sleep') { st.sleeping = !st.sleeping; if (st.sleeping) { fx('💤'); } else say('おはよう！'); }
+      if (a === 'wash') { st.dirty = 0; fx('🫧'); say('ぴかぴか！ きもちいい〜'); }
+      bump(1); save(); render();
+    }
+    function bump(n) { st.exp += n; if (st.exp >= 10 * st.love) { st.exp = 0; st.love++; GameAudio.playClearFanfare(); say(`💖 なかよし レベル ${st.love} に なったよ！`); fx('💖'); } }
+
+    function tick() {
+      if (!st) return;
+      if (st.sleeping) { st.sleep = clamp(st.sleep - 6); st.food = clamp(st.food - 0.5); if (st.sleep <= 5) { st.sleeping = false; say('おはよう！'); } }
+      else { st.food = clamp(st.food - 1.2); st.fun = clamp(st.fun - 1.5); st.sleep = clamp(st.sleep + 1.2); st.dirty = Math.min(100, st.dirty + 1); }
+      st.ticks = (st.ticks || 0) + 1; if (st.ticks % 120 === 0) st.age++;
+      save(); render();
+    }
+    setInterval(tick, 2000);
+    setInterval(() => { if (st && !st.sleeping) { $('pet').style.left = (28 + Math.random() * 44) + '%'; } }, 3000);
+    $('pet').addEventListener('click', () => {
+      if (st.sleeping) { say('ぐーぐー…'); return; }
+      fx('❤️'); GameAudio.playClickTick(); $('pet').classList.add('bounce'); setTimeout(() => $('pet').classList.remove('bounce'), 500);
+      say(['えへへ♪', 'だいすき！', 'くすぐったい〜', 'もっと なでて！'][Math.floor(Math.random() * 4)]); bump(1); save();
+    });
+    document.querySelectorAll('.act').forEach(b => b.addEventListener('click', () => act(b.dataset.a)));
+
+    function start() { $('pickCard').classList.add('hide'); $('main').classList.remove('hide');
+      // とじている あいだの へりかた（さいだい ほどほど）
+      const away = Math.min(60, Math.floor((Date.now() - st.t) / 60000));
+      if (away > 0) { st.food = clamp(st.food - away * 2); st.fun = clamp(st.fun - away * 2); st.dirty = Math.min(100, st.dirty + away); }
+      render(); if (away > 5) say('おかえり！ さみしかったよ〜'); }
+    const picks = $('picks');
+    PETS.forEach((p, i) => { const b = document.createElement('button'); b.className = 'pick' + (i === 0 ? ' sel' : ''); b.textContent = p; b.addEventListener('click', () => { sel = i; [...picks.children].forEach((c, j) => c.classList.toggle('sel', j === i)); }); picks.appendChild(b); });
+    $('adopt').addEventListener('click', () => { st = { pet: PETS[sel], food: 70, fun: 70, sleep: 20, dirty: 0, age: 0, love: 1, exp: 0, sleeping: false, ticks: 0, t: Date.now() }; save(); start(); });
+    if (st && st.pet) start();
+  </script>
+</body>
+</html>

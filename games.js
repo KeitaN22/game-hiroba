@@ -662,4 +662,12 @@ const GAMES = [
     path: 'games/youtuber/index.html',
     desc: 'こどもを えらんで、ゲームや ぬいぐるみを みせて ユーチューバーに なろう！',
   },
+  {
+    id: 'pet-care',
+    title: 'そうすけの ペットの おせわ',
+    emoji: '🐶',
+    color: '#4fc3f7',
+    path: 'games/pet-care/index.html',
+    desc: 'ペットを えらんで、ごはんを あげたり あそんだり ねかせたり、なかよく くらそう！',
+  },
 ];
