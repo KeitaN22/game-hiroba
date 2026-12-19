@@ -73,7 +73,7 @@
         const lane = document.createElement('div'); lane.className = 'lane';
         lane.innerHTML = `<div class="goal"></div><div class="runner ${i === 0 ? 'me' : ''}">${e}</div>`;
         t.appendChild(lane);
-        runners.push({ el: lane.querySelector('.runner'), x: 0, me: i === 0, done: false, base: 9 + round * 0.9 + Math.random() * 2, burst: 0, t: 0 });
+        runners.push({ el: lane.querySelector('.runner'), x: 0, me: i === 0, done: false, rate: 2.6 + round * 0.2 + Math.random() * 0.6, t: 0.3 + Math.random() * 0.3 });
       });
       laneW = t.clientWidth - 14 - 44;
     }
@@ -95,8 +95,14 @@
       if (state !== 'run') return;
       runners.forEach(r => {
         if (r.done || r.me) { if (r.me) place(r); return; }
-        r.t -= dt; if (r.t <= 0) { r.t = 0.6 + Math.random() * 0.8; r.burst = (Math.random() - 0.4) * 5; }
-        r.x += Math.max(2, r.base + r.burst) * dt; place(r);
+        // ライバルも れんだ みたいに 「ぴょん ぴょん」と すすむ
+        r.t -= dt;
+        if (r.t <= 0) {
+          r.x += 1.7; place(r);
+          const rate = r.rate * (0.7 + Math.random() * 0.6); // 1びょうに なんかい タップするか
+          r.t = 1 / rate;
+          if (Math.random() < 0.08) r.t += 0.5; // ときどき ひとやすみ
+        }
         if (r.x >= 100) { r.x = 100; r.done = true; r.rank = ++finished; place(r); check(); }
       });
     }
