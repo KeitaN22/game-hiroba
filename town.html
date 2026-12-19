@@ -111,6 +111,7 @@
       `<div style="${SB}background:#f8bbd0;border:3px solid #ec407a;border-radius:20px 20px 6px 6px;padding:3px 0;color:#ad1457"><div style="font-size:1rem;line-height:1">🍦</div><div style="font-size:.65rem">アイス やさん</div></div>${POLE}`,
       `<div style="${SB}background:#fff;border:3px solid #2e7d32;border-radius:6px;padding:3px 0;color:#c62828;box-shadow:0 0 0 3px #c62828"><div style="font-size:.85rem">🍕 PIZZA</div><div style="font-size:.6rem;color:#2e7d32">ピザ やさん</div></div>${POLE}`,
       `<div style="${SB}background:#e53935;border:3px solid #fff;border-radius:6px;padding:3px 0;color:#fff"><div style="font-size:1rem;line-height:1">〒</div><div style="font-size:.6rem">ゆうびんきょく</div></div>${POLE}`,
+      `<div style="${SB}background:linear-gradient(#f06292,#ad1457);border:3px solid #fff;border-radius:10px;padding:3px 0;color:#fff;box-shadow:0 0 0 3px #ad1457"><div style="font-size:.9rem;letter-spacing:2px">🏬 MALL</div><div style="font-size:.55rem">ショッピングモール</div></div>${POLE}`,
     ];
     const benches = [], signTiles = {};
     // たべものや（ぜんぶ むりょう！）：かんばんの ばんごう → メニュー
@@ -246,11 +247,33 @@
       const o = modal(`<div style="font-size:1.2rem;font-weight:bold">〒 ゆうびんきょく</div><div id="m" style="${MSG}">だれかに おてがみを だそう！ きってを えらんでね。</div><div id="l"></div>`);
       ['🌸', '⭐', '🐶', '🚗'].forEach(s => { const b = document.createElement('button'); b.textContent = s + ' きってで だす'; b.style.cssText = BS; b.onclick = () => { o.querySelector('#m').textContent = `✉️ ${s} の きってを はって、おてがみを だしたよ！ とどくと いいね。`; }; o.querySelector('#l').appendChild(b); });
     }
+    // ショッピングモール（うっている ものは 8しゅるい。もちものは 8こまで）
+    const MALL_ITEMS = [
+      { e: '🍙', n: 'おにぎり', p: 20, use: 'もぐもぐ… おいしい！ ごちそうさま！', eat: true }, { e: '🧃', n: 'ジュース', p: 20, use: 'ごくごく… つめたくて おいしい！', eat: true },
+      { e: '🎧', n: 'ヘッドホン', p: 100, use: 'おんがくを きいた。いい きぶん〜♪' }, { e: '👟', n: 'あたらしい くつ', p: 120, use: 'はいて みた。かるくて はしりたくなる！' },
+      { e: '🎮', n: 'ゲーム', p: 200, use: 'ゲームを した。むちゅうに なっちゃった！' }, { e: '🧸', n: 'ぬいぐるみ', p: 150, use: 'ぎゅっと だっこ。ふわふわ〜' },
+      { e: '🎒', n: 'リュック', p: 180, use: 'せおって みた。どこかへ いきたいな！' }, { e: '⌚', n: 'うでどけい', p: 300, use: 'うでに つけた。かっこいい！' },
+    ];
+    let mbag = []; try { mbag = JSON.parse(localStorage.getItem('soutaTownBag') || '[]'); } catch (e) {}
+    function openMall() {
+      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">🏬 ショッピングモール</div><div id="mo" style="font-weight:bold"></div><div id="sh" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0"></div><div style="font-weight:bold">🎒 もちもの（<span id="bn"></span>/8）</div><div id="bag" style="min-height:36px;font-size:1.5rem"></div><div id="m" style="${MSG}">すきな ものを かおう！ もちものは 8こまで。ふくろの ものを タップすると つかえるよ。</div>`);
+      const draw = () => {
+        o.querySelector('#mo').textContent = `💰 おかね ${money()}えん`; o.querySelector('#bn').textContent = mbag.length;
+        const sh = o.querySelector('#sh'); sh.innerHTML = '';
+        MALL_ITEMS.forEach((it, i) => { const d = document.createElement('div'); d.style.cssText = 'background:#fff;border-radius:10px;padding:6px 2px;font-size:.7rem;font-weight:bold;color:#111';
+          d.innerHTML = `<div style="font-size:1.6rem">${it.e}</div>${it.n}<br>${it.p}えん<br>`; const b = document.createElement('button'); b.textContent = 'かう'; b.style.cssText = 'margin-top:3px;border:none;border-radius:999px;padding:3px 10px;background:#43a047;color:#fff;font-weight:bold;cursor:pointer'; b.disabled = money() < it.p || mbag.length >= 8; if (b.disabled) b.style.background = '#aaa';
+          b.onclick = () => { if (money() < it.p || mbag.length >= 8) return; localStorage.setItem(MONEY_KEY, String(money() - it.p)); mbag.push(i); localStorage.setItem('soutaTownBag', JSON.stringify(mbag)); refreshHud(); o.querySelector('#m').textContent = `${it.e} ${it.n}を かったよ！`; draw(); }; d.appendChild(b); sh.appendChild(d); });
+        const bg = o.querySelector('#bag'); bg.innerHTML = mbag.length ? '' : '（なにも ないよ）';
+        mbag.forEach((i, idx) => { const it = MALL_ITEMS[i], b = document.createElement('button'); b.textContent = it.e; b.style.cssText = 'font-size:1.5rem;border:none;background:#fff;border-radius:10px;margin:2px;cursor:pointer';
+          b.onclick = () => { o.querySelector('#m').textContent = `${it.e} ${it.n}：${it.use}`; if (it.eat) { mbag.splice(idx, 1); localStorage.setItem('soutaTownBag', JSON.stringify(mbag)); draw(); } }; bg.appendChild(b); });
+      };
+      draw();
+    }
     const PLACES = {
       0: { name: 'カラオケ', emoji: '🎤', btn: 'はいる', open: openKaraoke }, 2: { name: 'ゲームセンター', emoji: '🕹️', btn: 'はいる', open: openArcade },
       4: { name: 'スーパー銭湯', emoji: '♨️', btn: 'はいる', open: openOnsen }, 5: { name: 'ホテル', emoji: '🏨', btn: 'はいる', open: openHotel },
       6: { name: 'びょういん', emoji: '🏥', btn: 'はいる', open: openHospital }, 7: { name: 'ペットショップ', emoji: '🐾', btn: 'はいる', open: openPets },
-      10: { name: 'ゆうびんきょく', emoji: '〒', btn: 'はいる', open: openPost },
+      10: { name: 'ゆうびんきょく', emoji: '〒', btn: 'はいる', open: openPost }, 11: { name: 'ショッピングモール', emoji: '🏬', btn: 'はいる', open: openMall },
     };
     function foodHere() { const i = signTiles[pos.x + ',' + pos.y]; return i !== undefined ? (FOODS[i] || PLACES[i] || null) : null; }
     function openFood(f) {
