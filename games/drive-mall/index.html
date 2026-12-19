@@ -102,7 +102,7 @@
     }
     function newTrip() {
       car = { x: 200, y: 1450, a: -Math.PI / 2, v: 0 };
-      money = 300 + Math.floor(Math.random() * 6) * 100; coinsGot = 0; makeWorld();
+      police = []; money = 300 + Math.floor(Math.random() * 6) * 100; coinsGot = 0; makeWorld();
       $('coins').textContent = 0; $('money').textContent = money;
       $('shopOverlay').classList.add('hide'); $('startOverlay').classList.add('hide');
       playing = true; last = Date.now(); GameAudio.playBGM(); clearInterval(loop); loop = setInterval(tick, 16);
@@ -115,10 +115,21 @@
       if (!road && car.v > maxV) car.v -= 300 * dt;
       const steer = (hold.r ? 1 : 0) - (hold.l ? 1 : 0);
       car.a += steer * 2.4 * dt * Math.min(1, Math.abs(car.v) / 90) * (car.v < 0 ? -1 : 1);
+      const px = car.x, py = car.y;
       car.x += Math.cos(car.a) * car.v * dt; car.y += Math.sin(car.a) * car.v * dt;
       car.x = Math.max(20, Math.min(WORLD - 20, car.x)); car.y = Math.max(20, Math.min(WORLD - 20, car.y));
       for (let i = coins.length - 1; i >= 0; i--) if (Math.hypot(coins[i].x - car.x, coins[i].y - car.y) < 36) { coins.splice(i, 1); coinsGot++; money += 100; GameAudio.playClearFanfare(); $('coins').textContent = coinsGot; $('money').textContent = money; }
-      if (buildings.some(b => car.x > b.x - 6 && car.x < b.x + b.w + 6 && car.y > b.y - 6 && car.y < b.y + b.h + 6)) { crash(); return; }
+      if (buildings.some(b => car.x > b.x - 6 && car.x < b.x + b.w + 6 && car.y > b.y - 6 && car.y < b.y + b.h + 6)) {
+        car.x = px; car.y = py; car.v = -Math.abs(car.v) * 0.3 - 40; car.hit = (car.hit || 0);
+        if (now - car.hit > 1200) { car.hit = now; addPolice(); GameAudio.playFailBuzz(); }
+      }
+      // パトカー：おいかけてくる。じかんが たつほど ふえる
+      if (police.length && now - lastAdd > 15000) addPolice();
+      for (const p of police) {
+        const a = Math.atan2(car.y - p.y, car.x - p.x); p.a = a;
+        p.x += Math.cos(a) * p.s * dt; p.y += Math.sin(a) * p.s * dt;
+        if (Math.hypot(car.x - p.x, car.y - p.y) < 28) { crash(); return; }
+      }
       const d = Math.hypot(MALL.x - car.x, MALL.y - car.y); $('dist').textContent = Math.round(d / 10);
       if (d < 70 && Math.abs(car.v) < 400) { arrive(); return; }
       draw();
@@ -143,6 +154,9 @@
       ctx.fillStyle = 'rgba(255,235,59,.6)'; ctx.beginPath(); ctx.arc(MALL.x, MALL.y, 60 + Math.sin(Date.now() / 200) * 6, 0, 7); ctx.fill();
       ctx.font = '30px sans-serif'; ctx.fillText('🅿️', MALL.x, MALL.y);
       coins.forEach(c => { ctx.font = '26px sans-serif'; ctx.fillText('🪙', c.x, c.y); });
+      police.forEach(p => { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(-24, -13, 48, 26, 7); ctx.fill();
+        ctx.fillStyle = '#1565c0'; ctx.fillRect(-6, -13, 12, 26); ctx.fillStyle = Math.floor(Date.now() / 150) % 2 ? '#f44336' : '#2196f3'; ctx.fillRect(-4, -6, 8, 12); ctx.restore(); });
       // くるま
       ctx.save(); ctx.translate(car.x, car.y); ctx.rotate(car.a);
       ctx.fillStyle = '#e53935'; ctx.beginPath(); ctx.roundRect(-24, -13, 48, 26, 7); ctx.fill();
@@ -160,6 +174,11 @@
     }
     let lockLoop = null, lockA = 0, lockG = 0, lockOk = 0, lockSpd = 3;
     const GW = 0.9; // みどりの ひろさ（ラジアン）
+    let police = [], lastAdd = 0;
+    function addPolice() {
+      lastAdd = Date.now(); if (police.length >= 8) return;
+      const ang = Math.random() * 6.28; police.push({ x: Math.max(0, Math.min(WORLD, car.x + Math.cos(ang) * 500)), y: Math.max(0, Math.min(WORLD, car.y + Math.sin(ang) * 500)), a: 0, s: 150 + Math.random() * 50 + police.length * 8 });
+    }
     function crash() {
       playing = false; clearInterval(loop); GameAudio.stopBGM(); GameAudio.playFailBuzz();
       hold = { u: false, d: false, l: false, r: false };
