@@ -110,7 +110,27 @@
       `<div style="${SB}background:#fff;border:3px solid #2e7d32;border-radius:6px;padding:3px 0;color:#c62828;box-shadow:0 0 0 3px #c62828"><div style="font-size:.85rem">🍕 PIZZA</div><div style="font-size:.6rem;color:#2e7d32">ピザ やさん</div></div>${POLE}`,
       `<div style="${SB}background:#e53935;border:3px solid #fff;border-radius:6px;padding:3px 0;color:#fff"><div style="font-size:1rem;line-height:1">〒</div><div style="font-size:.6rem">ゆうびんきょく</div></div>${POLE}`,
     ];
-    const benches = [];
+    const benches = [], signTiles = {};
+    // たべものや（ぜんぶ むりょう！）：かんばんの ばんごう → メニュー
+    const FOODS = {
+      1: { name: 'ラーメンやさん', emoji: '🍜', items: ['しょうゆラーメン', 'みそラーメン', 'しおラーメン', 'とんこつラーメン', 'カレーラーメン', 'チャーシューメン'] },
+      3: { name: 'パンやさん', emoji: '🥐', items: ['あんパン', 'チョコパン', 'クリームパン', 'メロンパン', 'カレーパン', 'しょくパン', 'いちごジャムパン'] },
+      8: { name: 'アイスやさん', emoji: '🍦', items: ['バニラアイス', 'いちごアイス', 'チョコアイス', 'ミントアイス', 'ソーダアイス', 'ぶどうアイス'] },
+      9: { name: 'ピザやさん', emoji: '🍕', items: ['マルゲリータ', 'ペパロニピザ', 'チーズピザ', 'ハワイアンピザ', 'シーフードピザ'] },
+    };
+    let foodOpen = false;
+    function foodHere() { const i = signTiles[pos.x + ',' + pos.y]; return i !== undefined ? FOODS[i] : null; }
+    function openFood(f) {
+      foodOpen = true;
+      const o = document.createElement('div');
+      o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;display:flex;align-items:center;justify-content:center;padding:14px';
+      o.innerHTML = `<div style="background:#fff8e1;color:#5a3a00;border-radius:20px;padding:16px;max-width:360px;width:100%;text-align:center;max-height:90vh;overflow-y:auto"><div style="font-size:1.2rem;font-weight:bold">${f.emoji} ${f.name}</div><div style="font-size:.85rem;margin:4px 0 8px">ぜんぶ むりょうだよ！ すきな ものを どうぞ！</div><div id="foodMsg" style="min-height:44px;font-weight:bold;color:#111;background:#fff;border-radius:10px;padding:6px;margin-bottom:8px">なにを たべる？</div><div id="foodList" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center"></div><button id="foodClose" style="margin-top:12px;padding:9px 22px;border:none;border-radius:999px;background:#999;color:#fff;font-weight:bold;font-size:1rem;cursor:pointer">もどる</button></div>`;
+      document.body.appendChild(o);
+      f.items.forEach(it => { const b = document.createElement('button'); b.textContent = f.emoji + ' ' + it; b.style.cssText = 'padding:9px 12px;border:none;border-radius:12px;background:#FF9A56;color:#fff;font-weight:bold;font-size:.95rem;cursor:pointer;box-shadow:0 3px 0 #c96e2e';
+        b.onclick = () => { $('foodMsg').textContent = `${f.emoji} ${it}を もぐもぐ… おいしい〜！ ごちそうさま！`; };
+        o.querySelector('#foodList').appendChild(b); });
+      o.querySelector('#foodClose').onclick = () => { o.remove(); foodOpen = false; };
+    }
     const BENCH = '<div style="position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:62px;height:38px"><div style="position:absolute;top:0;left:0;right:0;height:5px;background:#a1887f;border-radius:2px;box-shadow:0 8px 0 #a1887f"></div><div style="position:absolute;top:16px;left:0;right:0;height:7px;background:#8d6e63;border-radius:2px;box-shadow:0 3px 0 #6d4c41"></div><div style="position:absolute;top:23px;left:4px;width:4px;height:13px;background:#37474f"></div><div style="position:absolute;top:23px;right:4px;width:4px;height:13px;background:#37474f"></div></div>';
     function deco(x, y, css, html) {
       const d = document.createElement('div'); d.style.cssText = `position:absolute;left:${x * T}px;top:${y * T}px;width:${T}px;height:${T}px;pointer-events:none;z-index:3;` + (css || ''); d.innerHTML = html; world.appendChild(d);
@@ -121,7 +141,7 @@
       if (x % 2 === 0) deco(x, y, '', `<div class="pl" style="background:radial-gradient(circle, ${['rgba(255,60,160,.75)', 'rgba(0,229,255,.7)', 'rgba(255,235,59,.7)', 'rgba(118,255,3,.65)'][(x / 2 + y) % 4]} 0%, transparent 70%);margin-left:${T / 2 - 22 - 95 + 0}px;margin-top:-131px"></div>` + '<div style="position:absolute;right:10px;top:10px;width:5px;height:34px;background:#37474f;border-radius:2px"></div><div style="position:absolute;right:3px;top:2px;width:19px;height:19px;border-radius:50%;background:#fff176;box-shadow:0 0 16px 7px rgba(255,241,118,.65)"></div>');
       else {
         const k = decoK++;
-        if (k % 3 === 0) deco(x, y, '', `<div class="sg">${SIGNS[Math.floor(k / 3) % SIGNS.length]}</div>`);
+        if (k % 3 === 0) { signTiles[x + ',' + y] = Math.floor(k / 3) % SIGNS.length; deco(x, y, '', `<div class="sg">${SIGNS[Math.floor(k / 3) % SIGNS.length]}</div>`); }
         else if (k % 3 === 1) { deco(x, y, '', BENCH); benches.push(x + ',' + y); }
       }
     }
@@ -187,6 +207,8 @@
       const btn = $('enterBtn');
       updateSit();
       if (sitting) { $('promptText').textContent = '🪑 ベンチに すわっているよ。「たつ」ボタンで たてるよ'; btn.disabled = true; return; }
+      const fd = foodHere();
+      if (fd) { $('promptText').textContent = `${fd.emoji} ${fd.name}（ぜんぶ むりょう！）`; btn.disabled = false; btn.textContent = 'たべる'; return; }
       if (!nearby) { $('promptText').textContent = 'やじるしで あるいて、おみせに ちかづこう！'; btn.disabled = true; return; }
       btn.disabled = false;
       if (nearby.game) {
@@ -197,6 +219,8 @@
     }
 
     function enter() {
+      if (foodOpen || sitting) return;
+      const fd = foodHere(); if (fd) { openFood(fd); return; }
       const s = nearby; if (!s) return;
       if (s.game) {
         const g = s.game;
@@ -315,7 +339,7 @@
     function tryStep(d) { const n = Date.now(); if (n - last < 120) return; last = n; step(d); }
     const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
     window.addEventListener('keydown', (e) => {
-      if (document.querySelector('.hero-modal')) return;
+      if (document.querySelector('.hero-modal') || foodOpen) return;
       const d = KEYS[e.key];
       if (d) { e.preventDefault(); tryStep(d); }
       else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); enter(); }
