@@ -718,4 +718,12 @@ const GAMES = [
     path: 'games/elevator-monster/index.html',
     desc: 'ひとだけ エレベーターに いれよう！モンスターが きたら ドアを しめて、45かいを めざそう。',
   },
+  {
+    id: 'animal-race',
+    title: 'そうすけの どうぶつレース',
+    emoji: '🏁',
+    color: '#8bc34a',
+    path: 'games/animal-race/index.html',
+    desc: 'すきな どうぶつを えらんで、れんだで ゴールへ！1ばんなら つぎの レースに すすめるよ。',
+  },
 ];
