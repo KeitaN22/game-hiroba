@@ -26,6 +26,12 @@
   .shop.special { border: 4px solid #ffd600; }
   @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
   .bob { animation: bob .7s ease-in-out infinite; }
+  .pl { position: absolute; left: 50%; top: 50%; width: 190px; height: 190px; margin: -95px 0 0 -95px; border-radius: 50%; opacity: 0; transition: opacity 1.2s; mix-blend-mode: screen; pointer-events: none; }
+  body.night .pl { opacity: 1; animation: plhue 3s linear infinite, plpulse 1.2s ease-in-out infinite; }
+  @keyframes plhue { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
+  @keyframes plpulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+  .sg { position: absolute; inset: 0; transition: filter 1s; }
+  body.night .sg { filter: brightness(1.45) saturate(1.3) drop-shadow(0 0 9px rgba(255,255,190,.95)); }
   .player { position: absolute; display: flex; align-items: center; justify-content: center; transition: transform 0.14s linear; z-index: 5; }
       .prompt { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 6px 10px; background: #fff8e1; font-weight: bold; color: #5a3a00; }
   .prompt button { font-size: 1.05rem; font-weight: bold; padding: 9px 22px; border: none; border-radius: 999px; background: #FF9A56; color: #fff; box-shadow: 0 4px 0 #c96e2e; cursor: pointer; }
@@ -43,10 +49,10 @@
     <span id="money">💰 0</span>
     <button id="charBtn">✏️ キャラ</button>
   </div>
-  <div class="view" id="view"><div class="world" id="world"></div><div id="night" style="position:absolute;inset:0;background:rgba(8,16,70,.5);pointer-events:none;z-index:3;opacity:0;transition:opacity 1s"></div></div>
+  <div class="view" id="view"><div class="world" id="world"></div></div>
   <div class="prompt" id="prompt"><span id="promptText">やじるしで あるいて、おみせに ちかづこう！</span><button id="enterBtn" disabled>はいる</button></div>
   <div class="dpad">
-    <button id="sitBtn" style="visibility:hidden;font-size:.85rem;font-weight:bold;color:#5a3a00;background:#ffe0b2">🪑 すわる</button><button data-d="up">⬆️</button><button id="dayBtn" style="font-size:.85rem;font-weight:bold;color:#5a3a00;background:#fff59d">🌞 あさ</button>
+    <button id="sitBtn" style="visibility:hidden;font-size:.85rem;font-weight:bold;color:#5a3a00;background:#ffe0b2">🪑 すわる</button><button data-d="up">⬆️</button><div id="dayBtn" style="display:flex;align-items:center;justify-content:center;border-radius:14px;font-size:.85rem;font-weight:bold;color:#5a3a00;background:#fff59d;box-shadow:0 4px 0 #9e9e9e">🌞 8:00</div>
     <button data-d="left">⬅️</button><button data-d="down">⬇️</button><button data-d="right">➡️</button>
   </div>
 
@@ -107,15 +113,15 @@
     const benches = [];
     const BENCH = '<div style="position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:62px;height:38px"><div style="position:absolute;top:0;left:0;right:0;height:5px;background:#a1887f;border-radius:2px;box-shadow:0 8px 0 #a1887f"></div><div style="position:absolute;top:16px;left:0;right:0;height:7px;background:#8d6e63;border-radius:2px;box-shadow:0 3px 0 #6d4c41"></div><div style="position:absolute;top:23px;left:4px;width:4px;height:13px;background:#37474f"></div><div style="position:absolute;top:23px;right:4px;width:4px;height:13px;background:#37474f"></div></div>';
     function deco(x, y, css, html) {
-      const d = document.createElement('div'); d.style.cssText = `position:absolute;left:${x * T}px;top:${y * T}px;width:${T}px;height:${T}px;pointer-events:none;z-index:1;` + (css || ''); d.innerHTML = html; world.appendChild(d);
+      const d = document.createElement('div'); d.style.cssText = `position:absolute;left:${x * T}px;top:${y * T}px;width:${T}px;height:${T}px;pointer-events:none;z-index:3;` + (css || ''); d.innerHTML = html; world.appendChild(d);
     }
     let decoK = 0;
     for (let y = 0; y < ROWS; y += 2) for (let x = 0; x < COLS; x++) {
       if (shops[x + ',' + y]) continue;
-      if (x % 2 === 0) deco(x, y, '', '<div style="position:absolute;right:10px;top:10px;width:5px;height:34px;background:#37474f;border-radius:2px"></div><div style="position:absolute;right:3px;top:2px;width:19px;height:19px;border-radius:50%;background:#fff176;box-shadow:0 0 16px 7px rgba(255,241,118,.65)"></div>');
+      if (x % 2 === 0) deco(x, y, '', `<div class="pl" style="background:radial-gradient(circle, ${['rgba(255,60,160,.75)', 'rgba(0,229,255,.7)', 'rgba(255,235,59,.7)', 'rgba(118,255,3,.65)'][(x / 2 + y) % 4]} 0%, transparent 70%);margin-left:${T / 2 - 22 - 95 + 0}px;margin-top:-131px"></div>` + '<div style="position:absolute;right:10px;top:10px;width:5px;height:34px;background:#37474f;border-radius:2px"></div><div style="position:absolute;right:3px;top:2px;width:19px;height:19px;border-radius:50%;background:#fff176;box-shadow:0 0 16px 7px rgba(255,241,118,.65)"></div>');
       else {
         const k = decoK++;
-        if (k % 3 === 0) deco(x, y, '', SIGNS[Math.floor(k / 3) % SIGNS.length]);
+        if (k % 3 === 0) deco(x, y, '', `<div class="sg">${SIGNS[Math.floor(k / 3) % SIGNS.length]}</div>`);
         else if (k % 3 === 1) { deco(x, y, '', BENCH); benches.push(x + ',' + y); }
       }
     }
@@ -278,8 +284,7 @@
     const PARTY_LINES = ['パーティーだ パーティーだ！🎉', 'よるだ〜！ パーティーだ〜！🎊', 'みんなで おどろう！💃', 'わーい！ よるの パーティー！🥳', 'かんぱ〜い！🥂', 'たのしいね〜！ もっと もりあがろう！🎶', 'ライトが きれい！ パーティー サイコー！✨'];
     let isNight = false;
     function setNight(n) {
-      isNight = n; $('night').style.opacity = n ? '1' : '0';
-      $('dayBtn').textContent = n ? '🌙 よる' : '🌞 あさ'; $('dayBtn').style.background = n ? '#9fa8da' : '#fff59d';
+      isNight = n; nightEl.style.opacity = n ? '1' : '0'; document.body.classList.toggle('night', n);
       if (n) {
         const bs = benches.slice().sort(() => Math.random() - 0.5), order = npcs.slice().sort(() => Math.random() - 0.5);
         let bi = 0;
@@ -291,8 +296,18 @@
         if (window.Hero) Hero.toast('🌞 あさに なったよ！');
       }
     }
-    $('dayBtn').addEventListener('click', () => setNight(!isNight));
-    { const hr = new Date().getHours(); if (hr >= 18 || hr < 5) setTimeout(() => setNight(true), 600); }
+    // じかんは じどうで すすむ（1びょう = ゲームの 5ふん。1にちは 4ぶん）。ゆうがた 6じ〜あさ 5じが よる
+    const nightEl = document.createElement('div');
+    nightEl.style.cssText = 'position:absolute;inset:0;background:rgba(8,16,70,.55);pointer-events:none;z-index:2;opacity:0;transition:opacity 2s';
+    world.appendChild(nightEl);
+    let gameMin = new Date().getHours() * 60 + new Date().getMinutes();
+    function clockTick() {
+      const h = Math.floor(gameMin / 60) % 24, m = Math.floor(gameMin % 60), night = h >= 18 || h < 5;
+      if (night !== isNight) setNight(night);
+      const b = $('dayBtn'); b.textContent = `${night ? '🌙' : (h < 8 ? '🌅' : (h >= 16 ? '🌇' : '🌞'))} ${h}:${String(m).padStart(2, '0')}`; b.style.background = night ? '#9fa8da' : '#fff59d';
+    }
+    clockTick();
+    setInterval(() => { gameMin = (gameMin + 2.5) % 1440; clockTick(); }, 500);
 
     // そうさ
     $('enterBtn').addEventListener('click', enter);
