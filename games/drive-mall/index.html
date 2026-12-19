@@ -109,6 +109,15 @@
         const cols = 2, rows = 2, bw = (x1 - x0) / cols, bh = (y1 - y0) / rows;
         for (let a = 0; a < cols; a++) for (let b = 0; b < rows; b++) buildings.push({ x: x0 + a * bw + 4, y: y0 + b * bh + 4, w: bw - 8, h: bh - 8, c: colors[(i * 3 + j * 2 + a + b * 2) % colors.length], e: ['🏠', '🏡', '🏢', '🌳', '🏪'][(i + j + a + b) % 5] });
       }
+      const SIGNS = ['カラオケ 無料配信中', 'ラーメン やさん', 'ゲームセンター', 'パン やさん', 'スーパー セール', 'ホテル あきあり', 'びょういん', 'ほんや さん', 'ペットショップ', 'アイス 100円', 'ピザ やさん', 'ゆうびんきょく'];
+      let si = 0; buildings.forEach(b => { if (!b.mall) b.sign = SIGNS[si++ % SIGNS.length]; });
+      decor = [];
+      const nearX = (v) => ROADS.some(r => Math.abs(v - r) < RW / 2 + 16);
+      ROADS.forEach(r => { for (let v = 130; v < WORLD - 60; v += 150) {
+        if (nearX(v)) continue;
+        decor.push({ t: 'lamp', x: r + RW / 2 - 8, y: v }); decor.push({ t: 'lamp', x: v, y: r + RW / 2 - 8 });
+        if ((v / 150) % 2 === 0) { decor.push({ t: 'bench', x: r - RW / 2 + 10, y: v + 40 }); decor.push({ t: 'bench', x: v + 40, y: r - RW / 2 + 10, h: 1 }); }
+      } });
       coins = [];
       while (coins.length < 14) {
         const horiz = Math.random() < 0.5, r = ROADS[Math.floor(Math.random() * 4)], p = 100 + Math.random() * 1400;
@@ -171,8 +180,12 @@
         if (b.x > cx + VW || b.x + b.w < cx || b.y > cy + VH || b.y + b.h < cy) return;
         ctx.fillStyle = b.c; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 3; ctx.strokeRect(b.x, b.y, b.w, b.h);
         if (b.mall) { ctx.fillStyle = '#fff'; ctx.fillRect(b.x + 20, b.y + b.h - 70, b.w - 40, 46); ctx.fillStyle = '#c2185b'; ctx.font = 'bold 26px sans-serif'; ctx.fillText('🏬 MALL', b.x + b.w / 2, b.y + b.h / 2 - 20); ctx.font = 'bold 18px sans-serif'; ctx.fillText('ショッピングモール', b.x + b.w / 2, b.y + b.h - 47); }
-        else { ctx.font = '34px sans-serif'; ctx.fillText(b.e, b.x + b.w / 2, b.y + b.h / 2); }
+        else { ctx.font = '34px sans-serif'; ctx.fillText(b.e, b.x + b.w / 2, b.y + b.h / 2);
+          ctx.fillStyle = '#263238'; ctx.fillRect(b.x + 4, b.y + 4, b.w - 8, 20); ctx.fillStyle = '#ffeb3b'; ctx.font = 'bold 12px sans-serif'; ctx.fillText(b.sign, b.x + b.w / 2, b.y + 14, b.w - 14); }
       });
+      decor.forEach(d => { if (d.x < cx - 30 || d.x > cx + VW + 30 || d.y < cy - 30 || d.y > cy + VH + 30) return;
+        if (d.t === 'lamp') { ctx.fillStyle = 'rgba(255,241,118,.28)'; ctx.beginPath(); ctx.arc(d.x, d.y - 14, 20, 0, 7); ctx.fill(); ctx.fillStyle = '#37474f'; ctx.fillRect(d.x - 2, d.y - 14, 4, 18); ctx.fillStyle = '#ffee58'; ctx.beginPath(); ctx.arc(d.x, d.y - 16, 5, 0, 7); ctx.fill(); }
+        else { const w = d.h ? 30 : 12, h = d.h ? 12 : 30; ctx.fillStyle = '#8d6e63'; ctx.fillRect(d.x - w / 2, d.y - h / 2, w, h); ctx.strokeStyle = '#4e342e'; ctx.lineWidth = 2; ctx.strokeRect(d.x - w / 2, d.y - h / 2, w, h); } });
       // ゴールの しるし
       ctx.fillStyle = 'rgba(255,235,59,.6)'; ctx.beginPath(); ctx.arc(MALL.x, MALL.y, 60 + Math.sin(Date.now() / 200) * 6, 0, 7); ctx.fill();
       ctx.font = '30px sans-serif'; ctx.fillText('🅿️', MALL.x, MALL.y);
@@ -207,6 +220,7 @@
     }
     let lockLoop = null, lockA = 0, lockG = 0, lockOk = 0, lockSpd = 3;
     const GW = 0.9; // みどりの ひろさ（ラジアン）
+    var decor = [];
     let police = [], lastAdd = 0, foot = false, parked = null;
     const HOME = { x: 200, y: 1440 };
     function getOff() {
