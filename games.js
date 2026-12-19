@@ -726,4 +726,12 @@ const GAMES = [
     path: 'games/animal-race/index.html',
     desc: 'すきな どうぶつを えらんで、れんだで ゴールへ！1ばんなら つぎの レースに すすめるよ。',
   },
+  {
+    id: 'tug-of-war',
+    title: 'そうすけの つなひき',
+    emoji: '🪢',
+    color: '#ef6c00',
+    path: 'games/tug-of-war/index.html',
+    desc: '5にん たい 5にんの つなひき！ずっと れんだして、つよい あいてチームに かとう！',
+  },
 ];

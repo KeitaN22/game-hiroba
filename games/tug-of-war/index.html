@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの つなひき</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(180deg, #ffe082 0%, #ffcc80 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 460px; }
+  .hud { display: flex; justify-content: center; gap: 14px; font-size: 1.05rem; font-weight: bold; color: #111; background: rgba(255,255,255,0.93); border-radius: 16px; padding: 8px 12px; margin-bottom: 8px; }
+  .msg { text-align: center; min-height: 34px; font-weight: bold; font-size: 1.4rem; color: #b71c1c; margin-bottom: 4px; }
+  .field { position: relative; height: 220px; border-radius: 16px; overflow: hidden; border: 5px solid #6d4c41; background: linear-gradient(180deg, #81d4fa 0 38%, #7cb342 38%); }
+  .line { position: absolute; top: 38%; bottom: 0; width: 4px; background: rgba(255,255,255,.8); }
+  .rope { position: absolute; left: 4%; right: 4%; top: 62%; height: 7px; background: repeating-linear-gradient(90deg, #8d6e63 0 8px, #6d4c41 8px 16px); border-radius: 4px; }
+  .flag { position: absolute; top: 56%; font-size: 1.7rem; transform: translateX(-50%); transition: left .05s linear; }
+  .team { position: absolute; top: 40%; display: flex; gap: 2px; transition: transform .05s linear; }
+  .team span { font-size: 2.1rem; transform-origin: 50% 100%; }
+  .team.mine span { transform: rotate(-12deg) scaleX(-1); }
+  .team.opp span { transform: rotate(12deg); }
+  .team.mine { left: 4%; } .team.opp { right: 4%; }
+  .team span.me { filter: drop-shadow(0 0 5px #1e88e5); position: relative; }
+  .team span.me::after { content: '▼'; position: absolute; top: -12px; left: 8px; font-size: .7rem; color: #e53935; }
+  .names { display: flex; justify-content: space-between; font-weight: bold; font-size: .9rem; color: #111; margin-top: 6px; }
+  .bar { height: 12px; background: #ef9a9a; border-radius: 6px; overflow: hidden; margin: 6px 0; }
+  .bar i { display: block; height: 100%; width: 50%; background: #42a5f5; transition: width .05s; }
+  .tapbtn { display: block; width: 100%; margin-top: 8px; border: none; border-radius: 22px; padding: 22px 0; font-size: 1.7rem; font-weight: bold; color: #fff; background: #1e88e5; box-shadow: 0 8px 0 #0d5ba8; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .tapbtn:active { transform: translateY(5px); box-shadow: 0 3px 0 #0d5ba8; }
+  .hint { text-align: center; color: #4e342e; font-size: .8rem; margin-top: 8px; font-weight: bold; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.82); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud"><span>🏁 しあい <span id="round">1</span></span><span>🏆 れんしょう <span id="wins">0</span></span><span>⏱ <span id="time">30</span></span></div>
+    <div class="msg" id="msg">&nbsp;</div>
+    <div class="field" id="field">
+      <div class="line" style="left:18%"></div><div class="line" style="left:82%"></div>
+      <div class="rope"></div>
+      <div class="flag" id="flag" style="left:50%">🚩</div>
+      <div class="team mine" id="mine"></div>
+      <div class="team opp" id="opp"></div>
+    </div>
+    <div class="names"><span>🔵 じぶんの チーム（5にん）</span><span>🔴 あいての チーム（5にん）</span></div>
+    <div class="bar"><i id="bar"></i></div>
+    <button class="tapbtn" id="tap">💪 れんだ！ ひっぱれ〜！</button>
+    <div class="hint">ずっと れんだ！ 🚩を ひだりの ラインまで ひっぱったら かち！（スペースキーでも OK）</div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🪢 つなひき</h2>
+      <p>
+        5にん たい 5にんの つなひき！<br>
+        じぶんは 🔵チーム。ボタンを <b>ずっと れんだ</b> しよう！<br>
+        なかまの 4にんも ひっぱってくれるけど、あいても つよいよ！<br>
+        30びょうの あいだに 🚩を ひだりの ラインまで ひっぱれたら かち。<br>
+        かったら つぎの しあいへ。だんだん あいても つよくなるよ！
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <h2 id="endTitle"></h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=9"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+    const MINE = ['🧑', '👦', '👧', '🧒', '👩'], OPP = ['🧔', '👨‍🦰', '👩‍🦱', '👨‍🦲', '🧑‍🦱'];
+    const LIMIT = 30;
+    let round = 1, wins = 0, pos = 0, state = 'idle', loop = null, last = 0, count = 0, left = LIMIT, taps = [], mates = [], opps = [];
+
+    function draw() {
+      $('mine').innerHTML = MINE.map((e, i) => `<span class="${i === 0 ? 'me' : ''}">${e}</span>`).join('');
+      $('opp').innerHTML = OPP.map(e => `<span>${e}</span>`).join('');
+    }
+    function render() {
+      $('flag').style.left = (50 - pos * 0.32) + '%';
+      const shift = -pos * 0.2; // かっている ほうへ みんなが ひっぱられる
+      $('mine').style.transform = `translateX(${shift}%)`; $('opp').style.transform = `translateX(${shift}%)`;
+      $('bar').style.width = (50 + pos / 2) + '%';
+    }
+    function setup() {
+      pos = 0; left = LIMIT; taps = [];
+      mates = [0, 1, 2, 3].map(() => ({ rate: 3.6 + Math.random() * 1.0, t: Math.random() * 0.3 }));
+      opps = [0, 1, 2, 3, 4].map(() => ({ rate: 3.2 + round * 0.25 + Math.random() * 1.0, t: Math.random() * 0.3, boost: 0 }));
+      draw(); render();
+    }
+    function begin() {
+      setup(); state = 'count'; count = 3.2; $('msg').textContent = '';
+      $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
+      $('round').textContent = round; $('wins').textContent = wins;
+      last = Date.now(); clearInterval(loop); loop = setInterval(tick, 30); GameAudio.playBGM();
+    }
+    function pullFrom(list, dt, teamBoost) {
+      let f = 0;
+      list.forEach(p => {
+        p.t -= dt;
+        if (p.t <= 0) { p.t = 1 / (p.rate * (0.7 + Math.random() * 0.6)); p.hit = 1; }
+        if (p.hit) { f += 1; p.hit = 0; }
+      });
+      return f;
+    }
+    let mateAcc = 0, oppAcc = 0, oppWave = 0;
+    function tick() {
+      const now = Date.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+      if (state === 'count') {
+        count -= dt; const n = Math.ceil(count - 0.2); $('msg').textContent = n > 0 ? String(n) : 'ひっぱれ〜！';
+        if (count <= 0) { state = 'run'; $('msg').textContent = ''; mateAcc = oppAcc = 0; }
+        return;
+      }
+      if (state !== 'run') return;
+      left -= dt; $('time').textContent = Math.max(0, Math.ceil(left));
+      // あいての ぜんいん ときどき いっせいに ちからを だす！
+      oppWave -= dt; if (oppWave <= 0) { oppWave = 2.5 + Math.random() * 3; opps.forEach(o => o.boost = Math.random() < 0.5 ? 0.5 : 0); }
+      const myPull = taps.filter(t => now - t < 1000).length; // 1びょうの タップかず
+      let mateHits = pullFrom(mates, dt), oppHits = pullFrom(opps, dt);
+      mateAcc = mateAcc * Math.exp(-dt * 1.4) + mateHits; oppAcc = oppAcc * Math.exp(-dt * 1.4) + oppHits * (1 + (opps[0].boost || 0) * 0.4);
+      const mine = myPull * 1.0 + mateAcc * 0.7, theirs = oppAcc * 0.7 + 0;
+      pos += (mine - theirs) * 1.2 * dt;
+      pos = Math.max(-100, Math.min(100, pos)); render();
+      if (pos >= 100) return result(true);
+      if (pos <= -100) return result(false);
+      if (left <= 0) return result(pos > 0);
+    }
+    function tap() {
+      if (state !== 'run') return;
+      taps.push(Date.now()); if (taps.length > 40) taps.shift();
+      GameAudio.playClickTick();
+    }
+    function result(win) {
+      state = 'over';
+      if (win) { wins++; round++; $('wins').textContent = wins; $('msg').textContent = '🎉 かった〜！！'; GameAudio.playClearFanfare(); setTimeout(begin, 1800); }
+      else { $('msg').textContent = '😭 まけちゃった…'; GameAudio.playFailBuzz(); setTimeout(end, 1500); }
+    }
+    function end() {
+      state = 'idle'; clearInterval(loop); GameAudio.stopBGM();
+      $('endTitle').textContent = wins >= 1 ? '🪢 おつかれさま！' : '😢 ざんねん…';
+      $('endText').textContent = `${wins}かい れんしょう！`;
+      $('endOverlay').classList.remove('hide');
+      if (wins > 0) Leaderboard.showRankFlow({ gameId: 'tug-of-war', score: wins, higherIsBetter: true, unit: 'かい', title: '🪢 つなひき ランキング' });
+    }
+    function start() { round = 1; wins = 0; begin(); }
+    $('tap').addEventListener('pointerdown', (e) => { e.preventDefault(); tap(); });
+    window.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) tap(); } });
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
+    draw(); render();
+  </script>
+</body>
+</html>
