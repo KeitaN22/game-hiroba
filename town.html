@@ -25,6 +25,8 @@
   .shop .star { position: absolute; right: 3px; top: 19px; font-size: 0.8rem; }
   .shop.special { border: 4px solid #ffd600; }
   @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  .steam { position: absolute; top: 60px; font-size: 1.4rem; opacity: 0; animation: steamUp 3s ease-in infinite; }
+  @keyframes steamUp { 0% { transform: translateY(0); opacity: 0; } 30% { opacity: .9; } 100% { transform: translateY(-60px); opacity: 0; } }
   .bob { animation: bob .7s ease-in-out infinite; }
   .pl { position: absolute; left: 50%; top: 50%; width: 190px; height: 190px; margin: -95px 0 0 -95px; border-radius: 50%; opacity: 0; transition: opacity 1.2s; mix-blend-mode: screen; pointer-events: none; }
   body.night .pl { opacity: 1; animation: plhue 3s linear infinite, plpulse 1.2s ease-in-out infinite; }
@@ -138,7 +140,104 @@
     }
     $('takeBtn').addEventListener('click', openTakeout);
     refreshTake();
-    function foodHere() { const i = signTiles[pos.x + ',' + pos.y]; return i !== undefined ? FOODS[i] : null; }
+
+    // ---- いろんな おみせ ----
+    const BS = 'padding:9px 16px;border:none;border-radius:12px;color:#fff;font-weight:bold;font-size:.95rem;cursor:pointer;background:#FF9A56;box-shadow:0 3px 0 #c96e2e;margin:3px;';
+    const say = (t) => { if (window.Hero) Hero.toast(t); };
+    function modal(inner) {
+      foodOpen = true; const o = document.createElement('div');
+      o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:999;display:flex;align-items:center;justify-content:center;padding:12px';
+      o.innerHTML = `<div style="background:#fff8e1;color:#5a3a00;border-radius:20px;padding:14px;max-width:390px;width:100%;text-align:center;max-height:94vh;overflow-y:auto">${inner}<button class="mclose" style="${BS}background:#999;box-shadow:0 3px 0 #666;margin-top:10px">もどる</button></div>`;
+      document.body.appendChild(o);
+      o.querySelector('.mclose').onclick = () => { if (o._stop) o._stop(); o.remove(); foodOpen = false; };
+      return o;
+    }
+    const MSG = 'min-height:40px;font-weight:bold;color:#111;background:#fff;border-radius:10px;padding:6px;margin:8px 0';
+    let hurt = localStorage.getItem('soutaTownHurt') === '1';
+    function setHurt(v) { hurt = v; localStorage.setItem('soutaTownHurt', v ? '1' : '0'); refreshHud(); }
+    const beep = (f, d = 0.15) => { try { const c = beep.c || (beep.c = new (window.AudioContext || window.webkitAudioContext)()); const o = c.createOscillator(), g = c.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.value = 0.06; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + d); } catch (e) {} };
+
+    // びょういん
+    function openHospital() {
+      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">🏥 びょういん</div><div style="font-size:3rem">👩‍⚕️</div><div id="m" style="${MSG}">${hurt ? 'けがを しているね。なおしてあげるよ！' : 'どこも けがして いないよ。げんきだね！'}</div><button id="b" style="${BS}">🩹 なおして もらう</button>`);
+      o.querySelector('#b').onclick = () => { if (!hurt) { o.querySelector('#m').textContent = 'もう げんきだよ！ ころばないように きをつけてね。'; return; } setHurt(false); o.querySelector('#m').textContent = '✨ ちりょう おわり！ けがが なおったよ。もう あるいても だいじょうぶ！'; };
+    }
+    // ペットショップ
+    const PETS = [['🐶', 'こいぬ'], ['🐱', 'こねこ'], ['🐰', 'うさぎ'], ['🐹', 'ハムスター'], ['🐤', 'ひよこ'], ['🐢', 'かめ'], ['🦜', 'インコ'], ['🐸', 'カエル']];
+    let pet = localStorage.getItem('soutaTownPet') || '', petEl = null, lastPos = null;
+    function placePet() {
+      if (!pet) { if (petEl) { petEl.remove(); petEl = null; } return; }
+      if (!petEl) { petEl = document.createElement('div'); petEl.style.cssText = `position:absolute;width:${T}px;height:${T}px;display:flex;align-items:center;justify-content:center;font-size:1.7rem;transition:transform .3s linear;z-index:4;pointer-events:none`; world.appendChild(petEl); }
+      petEl.textContent = pet; const p = lastPos || { x: pos.x, y: pos.y + 1 }; petEl.style.transform = `translate(${p.x * T + 8}px, ${p.y * T + 18}px)`;
+    }
+    function openPets() {
+      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">🐾 ペットショップ</div><div style="font-size:.85rem">ぜんぶ むりょう！ すきな こを つれて かえろう。</div><div id="m" style="${MSG}">${pet ? 'いま ' + pet + ' が いっしょに いるよ。' : 'どの こに する？'}</div><div id="l"></div>`);
+      PETS.forEach(([e, n]) => { const b = document.createElement('button'); b.textContent = e + ' ' + n; b.style.cssText = BS; b.onclick = () => { pet = e; localStorage.setItem('soutaTownPet', e); placePet(); o.querySelector('#m').textContent = `${e} ${n}を かったよ！ これから いっしょに あるくよ。だいじに してね。`; }; o.querySelector('#l').appendChild(b); });
+    }
+    // カラオケ（えんそうゲーム）
+    function openKaraoke() {
+      const CL = [['ド', '#e53935', 262], ['レ', '#fbc02d', 330], ['ミ', '#43a047', 392], ['ファ', '#1e88e5', 523]];
+      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">🎤 カラオケ えんそうゲーム</div><div style="font-size:.85rem">ひかった おんぷを すばやく タップ！ 10かい</div><div id="m" style="${MSG}">スタートを おしてね</div><div id="k" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px"></div><button id="s" style="${BS}">▶ スタート</button>`);
+      const kb = []; CL.forEach((c, i) => { const b = document.createElement('button'); b.textContent = '🎵 ' + c[0]; b.style.cssText = `height:70px;border:none;border-radius:14px;color:#fff;font-weight:bold;font-size:1.1rem;background:${c[1]};opacity:.35;cursor:pointer`; o.querySelector('#k').appendChild(b); kb.push(b); b.onclick = () => hit(i); });
+      let n = 0, score = 0, cur = -1, t0 = 0, tm = null, playing = false;
+      const next = () => { kb.forEach(b => b.style.opacity = '.35'); if (n >= 10) { playing = false; o.querySelector('#m').textContent = `おわり！ ${score}てん！ ${score >= 90 ? '🌟 スーパースター！' : score >= 60 ? '🎤 じょうず！' : '🎵 たのしかったね！'}`; return; } n++; cur = Math.floor(Math.random() * 4); kb[cur].style.opacity = '1'; t0 = Date.now(); beep(CL[cur][2], .2); tm = setTimeout(() => { cur = -1; o.querySelector('#m').textContent = 'あっ、おそかった！'; next(); }, 1300); };
+      const hit = (i) => { if (!playing || cur < 0) return; if (i === cur) { const dt = Date.now() - t0; score += dt < 600 ? 10 : 7; o.querySelector('#m').textContent = dt < 600 ? 'パーフェクト！✨' : 'いいね！'; beep(CL[i][2] * 2, .1); } else { o.querySelector('#m').textContent = 'ちがうよ〜'; } clearTimeout(tm); cur = -1; setTimeout(next, 350); };
+      o.querySelector('#s').onclick = () => { n = 0; score = 0; playing = true; o.querySelector('#m').textContent = 'いくよ！'; setTimeout(next, 600); };
+      o._stop = () => { clearTimeout(tm); playing = false; };
+    }
+    // ホテル
+    function openHotel() {
+      const nightNow = isNight;
+      const sky = nightNow ? 'background:#0d1b4e"><div style="position:absolute;right:8px;top:6px;font-size:1.3rem">🌙</div><div style="position:absolute;left:8px;top:30px;font-size:.5rem;color:#fff">✦ ✧ ✦</div></div>' : 'background:#81d4fa"><div style="position:absolute;right:8px;top:6px;font-size:1.3rem">☀️</div></div>';
+      const room = `<div style="position:relative;height:200px;border-radius:12px;overflow:hidden;background:linear-gradient(#efe0c4 0 68%,#8d6e63 68%);border:3px solid #5d4037">
+        <div style="position:absolute;left:14px;top:14px;width:64px;height:76px;border:5px solid #6d4c41;border-radius:4px;overflow:hidden;position:absolute"><div style="position:absolute;inset:0;${sky}<div style="position:absolute;left:50%;top:0;bottom:0;width:3px;background:#6d4c41"></div><div style="position:absolute;top:50%;left:0;right:0;height:3px;background:#6d4c41"></div></div>
+        <div style="position:absolute;left:100px;top:22px;width:50px;height:38px;border:4px solid #d4af37;background:linear-gradient(#aed581,#66bb6a);font-size:1.1rem;line-height:30px">⛰️</div>
+        <div style="position:absolute;left:162px;top:60px;width:12px;height:50px;background:#37474f;border-radius:3px"></div><div style="position:absolute;left:152px;top:44px;width:32px;height:22px;background:#ffe082;border-radius:8px 8px 3px 3px;${nightNow ? 'box-shadow:0 0 22px 10px rgba(255,224,130,.7)' : ''}"></div>
+        <div style="position:absolute;right:8px;bottom:26px;width:170px;height:78px"><div style="position:absolute;right:0;bottom:0;width:170px;height:44px;background:#5d4037;border-radius:6px"></div><div style="position:absolute;right:4px;bottom:20px;width:162px;height:30px;background:#fff;border-radius:8px"></div><div style="position:absolute;right:6px;bottom:36px;width:46px;height:24px;background:#f5f5f5;border-radius:12px;box-shadow:0 2px 0 #bbb"></div><div style="position:absolute;right:50px;bottom:20px;width:116px;height:26px;background:#e53935;border-radius:6px 2px 2px 6px;box-shadow:0 2px 0 #b71c1c"></div><div style="position:absolute;right:0;bottom:0;width:8px;height:70px;background:#4e342e;border-radius:3px"></div></div>
+        <div style="position:absolute;left:14px;bottom:8px;width:120px;height:26px;border-radius:50%;background:#7e57c2;opacity:.85"></div>
+        <div id="zz" style="position:absolute;right:60px;top:50px;font-size:1.6rem;display:none">💤</div>
+      </div>`;
+      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">🏨 ホテル</div>${room}<div id="m" style="${MSG}">${nightNow ? 'ねむく なったね。ベッドで ねる？' : 'いいおへやだね。ねるのは よるに なってからだよ。'}</div><button id="b" style="${BS}${nightNow ? '' : 'opacity:.45'}">😴 ねる</button>`);
+      o.querySelector('#b').onclick = () => {
+        if (!isNight) { o.querySelector('#m').textContent = 'まだ あかるいよ。よるに なったら ねられるよ。'; return; }
+        o.querySelector('#zz').style.display = 'block'; o.querySelector('#m').textContent = 'ぐう…ぐう…💤';
+        setTimeout(() => { gameMin = 6 * 60; clockTick(); setHurt(false); o.querySelector('#zz').style.display = 'none'; o.querySelector('#m').textContent = '☀️ あさに なったよ！ ぐっすり ねて げんき いっぱい！'; o.querySelector('#b').style.opacity = '.45'; }, 2500);
+      };
+    }
+    // ゲームセンター（クレーンゲーム）
+    const PRIZES = ['🧸 くまの ぬいぐるみ', '🐰 うさぎの ぬいぐるみ', '🦄 ユニコーン', '🐙 たこの ぬいぐるみ', '🐼 パンダ', '🦖 きょうりゅう'];
+    let prizes = []; try { prizes = JSON.parse(localStorage.getItem('soutaTownPrizes') || '[]'); } catch (e) {}
+    function openArcade() {
+      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">🕹️ ゲームセンター</div><div style="font-size:.85rem">クレーンゲーム 1かい 100えん</div><div id="mo" style="font-weight:bold"></div><div id="cr" style="height:90px;background:#263238;border-radius:12px;position:relative;margin:8px 0;overflow:hidden"><div id="claw" style="position:absolute;left:10%;top:0;font-size:1.8rem;transition:left 1s,top .8s">🪝</div><div style="position:absolute;bottom:4px;left:0;right:0;font-size:1.6rem">🧸🐰🦄🐙🐼🦖</div></div><div id="m" style="${MSG}">おかねを いれて あそぼう！</div><button id="b" style="${BS}">🪙 100えんで あそぶ</button><div id="pz" style="font-size:.85rem;margin-top:6px"></div>`);
+      const upd = () => { o.querySelector('#mo').textContent = `💰 おかね ${money()}えん`; o.querySelector('#pz').textContent = prizes.length ? '🎁 とった もの：' + prizes.map(p => p.split(' ')[0]).join(' ') : ''; };
+      upd(); let busy = false;
+      o.querySelector('#b').onclick = () => {
+        if (busy) return; if (money() < 100) { o.querySelector('#m').textContent = 'おかねが たりないよ。ATMで ふやしてきてね🏧'; return; }
+        busy = true; localStorage.setItem(MONEY_KEY, String(money() - 100)); refreshHud(); upd();
+        const cl = o.querySelector('#claw'); cl.style.left = (20 + Math.random() * 60) + '%'; o.querySelector('#m').textContent = 'うごいてる…'; beep(440, .1);
+        setTimeout(() => { cl.style.top = '40px'; }, 1100);
+        setTimeout(() => { cl.style.top = '0'; if (Math.random() < 0.45) { const p = PRIZES[Math.floor(Math.random() * PRIZES.length)]; prizes.push(p); localStorage.setItem('soutaTownPrizes', JSON.stringify(prizes)); o.querySelector('#m').textContent = `🎉 ${p} を ゲット！`; beep(784, .3); } else { o.querySelector('#m').textContent = 'ざんねん… もういっかい！'; beep(196, .3); } upd(); busy = false; }, 2300);
+      };
+    }
+    // スーパー銭湯（おんせん）
+    function openOnsen() {
+      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">♨️ スーパー銭湯</div><div style="position:relative;height:130px;border-radius:12px;background:linear-gradient(#b3e5fc,#4fc3f7);border:6px solid #8d6e63;margin:8px 0;overflow:hidden"><div class="steam" style="left:20%">♨️</div><div class="steam" style="left:50%;animation-delay:-1s">♨️</div><div class="steam" style="left:75%;animation-delay:-2s">♨️</div><div style="position:absolute;bottom:6px;left:0;right:0;font-size:2.2rem" id="me">🧖</div></div><div id="m" style="${MSG}">おんせんに はいって ぽかぽか しよう！</div><div style="height:10px;background:#ddd;border-radius:6px;overflow:hidden"><div id="p" style="height:100%;width:0;background:#ff7043;transition:width 5s linear"></div></div><button id="b" style="${BS}">♨️ おんせんに はいる</button>`);
+      let busy = false;
+      o.querySelector('#b').onclick = () => { if (busy) return; busy = true; o.querySelector('#me').textContent = '🛀'; o.querySelector('#m').textContent = 'ふぅ〜… いい おゆかげん〜♨️'; o.querySelector('#p').style.width = '100%';
+        const t = setTimeout(() => { o.querySelector('#m').textContent = '✨ ぽかぽか！ からだが ぽかぽかして、つかれも けがも なおったよ！'; setHurt(false); o.querySelector('#me').textContent = '🧖'; busy = false; o.querySelector('#p').style.transition = 'none'; o.querySelector('#p').style.width = '0'; setTimeout(() => o.querySelector('#p').style.transition = 'width 5s linear', 50); }, 5000); o._stop = () => clearTimeout(t); };
+    }
+    // ゆうびんきょく
+    function openPost() {
+      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">〒 ゆうびんきょく</div><div id="m" style="${MSG}">だれかに おてがみを だそう！ きってを えらんでね。</div><div id="l"></div>`);
+      ['🌸', '⭐', '🐶', '🚗'].forEach(s => { const b = document.createElement('button'); b.textContent = s + ' きってで だす'; b.style.cssText = BS; b.onclick = () => { o.querySelector('#m').textContent = `✉️ ${s} の きってを はって、おてがみを だしたよ！ とどくと いいね。`; }; o.querySelector('#l').appendChild(b); });
+    }
+    const PLACES = {
+      0: { name: 'カラオケ', emoji: '🎤', btn: 'はいる', open: openKaraoke }, 2: { name: 'ゲームセンター', emoji: '🕹️', btn: 'はいる', open: openArcade },
+      4: { name: 'スーパー銭湯', emoji: '♨️', btn: 'はいる', open: openOnsen }, 5: { name: 'ホテル', emoji: '🏨', btn: 'はいる', open: openHotel },
+      6: { name: 'びょういん', emoji: '🏥', btn: 'はいる', open: openHospital }, 7: { name: 'ペットショップ', emoji: '🐾', btn: 'はいる', open: openPets },
+      10: { name: 'ゆうびんきょく', emoji: '〒', btn: 'はいる', open: openPost },
+    };
+    function foodHere() { const i = signTiles[pos.x + ',' + pos.y]; return i !== undefined ? (FOODS[i] || PLACES[i] || null) : null; }
     function openFood(f) {
       foodOpen = true;
       const o = document.createElement('div');
@@ -182,7 +281,7 @@
     function refreshHud() {
       const s = Hero.stats(), h = s.hero;
       $('face').textContent = h.avatar; $('face').style.background = h.color;
-      $('stText').textContent = `${h.created ? h.name : 'ソウスケ'}　Lv${s.level}　⚔️${s.atk} 🛡️${s.def}`;
+      $('stText').textContent = `${h.created ? h.name : 'ソウスケ'}　Lv${s.level}　⚔️${s.atk} 🛡️${s.def}${typeof hurt !== 'undefined' && hurt ? ' 🤕けが' : ''}`;
       $('xpBar').style.width = Math.min(100, Math.round(100 * s.into / s.need)) + '%';
       $('money').textContent = '💰 ' + money();
       player.innerHTML = Hero.figure(15);
@@ -198,6 +297,7 @@
     function place() {
       player.style.transform = `translate(${pos.x * T}px, ${pos.y * T}px)`;
       camera();
+      if (typeof placePet === 'function') placePet();
       localStorage.setItem(POS_KEY, JSON.stringify(pos));
       updatePrompt();
     }
@@ -217,7 +317,9 @@
       const [dx, dy] = DIRS[d], nx = pos.x + dx, ny = pos.y + dy;
       if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || shops[nx + ',' + ny]) { updatePrompt(); return; }
       // ひとには ぶつからない：すりぬけて とおれる
+      lastPos = { x: pos.x, y: pos.y };
       pos = { x: nx, y: ny }; place();
+      if (!hurt && Math.random() < 0.025) { setHurt(true); say('🤕 ころんで けがを しちゃった！ びょういんに いって なおそう'); }
     }
 
     let nearby = null;
@@ -232,7 +334,7 @@
       updateSit();
       if (sitting) { $('promptText').textContent = '🪑 ベンチに すわっているよ。「たつ」ボタンで たてるよ'; btn.disabled = true; return; }
       const fd = foodHere();
-      if (fd) { $('promptText').textContent = `${fd.emoji} ${fd.name}（ぜんぶ むりょう！）`; btn.disabled = false; btn.textContent = 'たべる'; return; }
+      if (fd) { $('promptText').textContent = fd.open ? `${fd.emoji} ${fd.name}` : `${fd.emoji} ${fd.name}（ぜんぶ むりょう！）`; btn.disabled = false; btn.textContent = fd.open ? 'はいる' : 'たべる'; return; }
       if (!nearby) { $('promptText').textContent = 'やじるしで あるいて、おみせに ちかづこう！'; btn.disabled = true; return; }
       btn.disabled = false;
       if (nearby.game) {
@@ -244,7 +346,7 @@
 
     function enter() {
       if (foodOpen || sitting) return;
-      const fd = foodHere(); if (fd) { openFood(fd); return; }
+      const fd = foodHere(); if (fd) { if (fd.open) fd.open(); else openFood(fd); return; }
       const s = nearby; if (!s) return;
       if (s.game) {
         const g = s.game;
@@ -360,7 +462,7 @@
     $('enterBtn').addEventListener('click', enter);
     $('charBtn').addEventListener('click', () => Hero.openCreator(refreshHud));
     let last = 0;
-    function tryStep(d) { const n = Date.now(); if (n - last < 120) return; last = n; step(d); }
+    function tryStep(d) { const n = Date.now(); if (n - last < (hurt ? 450 : 230)) return; last = n; step(d); }
     const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
     window.addEventListener('keydown', (e) => {
       if (document.querySelector('.hero-modal') || foodOpen) return;
@@ -370,8 +472,8 @@
     });
     document.querySelectorAll('.dpad button[data-d]').forEach(b => {
       let t = null;
-      const go = () => { last = 0; step(b.dataset.d); };
-      b.addEventListener('pointerdown', (e) => { e.preventDefault(); go(); clearInterval(t); t = setInterval(go, 160); });
+      const go = () => { const n = Date.now(); if (n - last < (hurt ? 450 : 230)) return; last = n; step(b.dataset.d); };
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); last = 0; go(); clearInterval(t); t = setInterval(go, 80); });
       ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => clearInterval(t)));
     });
     window.addEventListener('resize', camera);
