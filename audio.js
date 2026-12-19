@@ -67,6 +67,22 @@
 
   const DEFAULT_BGM = [523.25, 587.33, 659.25, 698.46, 783.99, 698.46, 659.25, 587.33];
 
+  // いろんな BGM（C4 から なんおん うえか で かく。null は おやすみ）
+  const hz = (s) => (s === null ? null : 261.63 * Math.pow(2, s / 12));
+  const T = (semis, tempo, wave, vol, bass) => ({ notes: semis.map(hz), tempo, wave, vol: vol || 0.05, bass: !!bass });
+  const BGM_TUNES = [
+    { notes: DEFAULT_BGM, tempo: 0.3, wave: 'square', vol: 0.05, bass: false },
+    T([0, 4, 7, 4, 0, 4, 7, 12, 9, 5, 9, 12, 7, 4, 2, 0], 0.22, 'square', 0.05, true),           // げんき な マーチ
+    T([0, 4, 7, 4, 9, 7, 4, 2, 0, 4, 7, 4, 5, 2, 4, 0], 0.42, 'triangle', 0.09, false),          // ゆったり ララバイ
+    T([0, 3, 7, 3, 0, 3, 8, 7, 5, 3, 0, 3, 2, -2, 0, null], 0.35, 'sawtooth', 0.025, true),       // ちょっと こわい
+    T([0, 0, 7, 0, 5, 0, 3, 0, 0, 0, 7, 0, 10, 7, 5, 3], 0.15, 'square', 0.04, true),             // はやい アクション
+    T([0, 3, 5, 7, 10, 7, 5, 3, 0, 5, 7, 10, 12, 10, 7, 5], 0.2, 'square', 0.045, true),          // ファンキー
+    T([0, 7, 12, 7, 9, 5, 2, 5, 4, 11, 12, 9, 7, 4, 2, 0], 0.26, 'triangle', 0.09, false),        // ぼうけん
+    T([12, 16, 19, 16, 14, 17, 21, 17, 12, 16, 19, 24, 19, 16, 14, 12], 0.24, 'sine', 0.12, false), // かわいい
+    T([0, null, 3, null, 5, null, 3, null, 0, null, -2, null, 0, 3, 5, 7], 0.3, 'sawtooth', 0.025, true), // こっそり
+    T([0, 4, 7, 12, 7, 4, 0, -5, 2, 5, 9, 14, 9, 5, 2, -3], 0.18, 'square', 0.04, true),          // レトロ ゲーム
+  ];
+
   window.GameAudio = {
     DEFAULT_BGM,
 
@@ -1155,8 +1171,18 @@
     playBGM(melody, tempo) {
       this.stopBGM();
       if (muted) return;
-      const notes = melody || DEFAULT_BGM;
-      const stepTime = tempo || 0.3;
+      // メロディが きまっていない ゲームは、ゲームごとに ちがう きょくを えらぶ
+      let tune = null;
+      if (!melody) {
+        let h = 0; const key = (location.pathname || '') + '';
+        for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+        tune = BGM_TUNES[h % BGM_TUNES.length];
+      }
+      const notes = melody || tune.notes;
+      const stepTime = tempo || (tune ? tune.tempo : 0.3);
+      const wave = tune ? tune.wave : 'square';
+      const vol = tune ? tune.vol : 0.05;
+      const bassNote = tune && tune.bass ? notes.find(n => n) / 2 : 0;
       const ctx = getCtx();
       let stopped = false;
       let stepIndex = 0;
@@ -1164,7 +1190,8 @@
       function scheduleNext() {
         if (stopped) return;
         if (!muted) {
-          beep(notes[stepIndex], ctx.currentTime, stepTime * 0.85, 'square', 0.05);
+          if (notes[stepIndex]) beep(notes[stepIndex], ctx.currentTime, stepTime * 0.85, wave, vol);
+          if (bassNote && stepIndex % 4 === 0) beep(bassNote, ctx.currentTime, stepTime * 1.8, 'triangle', 0.06);
         }
         stepIndex = (stepIndex + 1) % notes.length;
         timer = setTimeout(scheduleNext, stepTime * 1000);
