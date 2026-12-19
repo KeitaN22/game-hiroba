@@ -423,14 +423,6 @@
         el.style.top = t.y + '%';
         treesLayerEl.appendChild(el);
       });
-      const SIGNS = [
-        ['カラオケ 無料配信中', 20, 12], ['ゆうびんきょく', 80, 12], ['びょういん', 24, 28], ['ピザ やさん', 80, 28],
-        ['ラーメン やさん', 20, 39], ['ゲームセンター', 82, 39], ['パン やさん', 18, 74], ['スーパー銭湯', 50, 74],
-        ['ホテル 空きあり', 82, 74], ['ペットショップ', 38, 95], ['アイス やさん', 62, 95],
-      ];
-      SIGNS.forEach(s => { const el = document.createElement('span'); el.className = 'sign'; el.textContent = s[0]; el.style.left = s[1] + '%'; el.style.top = s[2] + '%'; treesLayerEl.appendChild(el); });
-      [[10, 47], [30, 47], [70, 47], [90, 47], [10, 69], [90, 69]].forEach(p => { const el = document.createElement('span'); el.className = 'lamp'; el.style.left = p[0] + '%'; el.style.top = p[1] + '%'; treesLayerEl.appendChild(el); });
-      [[34, 69], [66, 69]].forEach(p => { const el = document.createElement('span'); el.className = 'bench'; el.style.left = p[0] + '%'; el.style.top = p[1] + '%'; treesLayerEl.appendChild(el); });
       extraNpcLayerEl.innerHTML = '';
       EXTRA_NPC_POSITIONS.forEach(n => {
         const el = document.createElement('span');
