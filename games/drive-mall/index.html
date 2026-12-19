@@ -68,7 +68,17 @@
       <div class="shop" id="shop"></div>
       <div>🎒 もちもの</div>
       <div class="bag" id="bag"></div>
-      <button class="big-btn" id="goBtn">🚗 つぎの ドライブへ</button>
+      <div style="font-size:.85rem">にもつは 8こまで！</div>
+      <button class="big-btn" id="goBtn">🏠 おうちに かえる</button>
+      <button class="big-btn" id="goBtn2" style="background:#555">🚗 すぐ つぎの ドライブへ</button>
+    </div>
+    <div class="overlay hide" id="homeOverlay">
+      <h2>🏠 おうち</h2>
+      <div style="font-size:.95rem">もちものを タップして つかおう！（<b id="homeN">0</b>/8）</div>
+      <div class="bag" id="homeBag"></div>
+      <div id="diary" style="background:#fff;color:#111;border-radius:12px;padding:8px 10px;width:100%;box-sizing:border-box;text-align:left;font-size:.9rem;line-height:1.6;max-height:110px;overflow-y:auto">📝 かんそう：まだ ないよ</div>
+      <button class="big-btn" id="rideBtn">🚲 じてんしゃに のりかえる</button>
+      <button class="big-btn" id="homeGo">🚗 ドライブへ いく</button>
     </div>
   </div>
 
@@ -114,7 +124,7 @@
     }
     function tick() {
       const now = Date.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const road = onRoad(car.x, car.y), maxV = road ? 300 : 80;
+      const road = onRoad(car.x, car.y), maxV = (road ? 300 : 80) * (ride === 'bike' ? 0.75 : 1);
       const px = car.x, py = car.y;
       if (foot) {
         // あるき：やじるしの ほうこうに ままっすぐ あるく
@@ -179,11 +189,12 @@
       } else {
       // くるま
       ctx.save(); ctx.translate(car.x, car.y); ctx.rotate(car.a);
+      if (ride === 'bike') { ctx.scale(-1, 1); ctx.rotate(Math.PI); ctx.font = '40px sans-serif'; ctx.fillText('🚲', 0, 0); ctx.restore(); ctx.restore(); } else {
       ctx.fillStyle = '#e53935'; ctx.beginPath(); ctx.roundRect(-24, -13, 48, 26, 7); ctx.fill();
       ctx.fillStyle = '#b3e5fc'; ctx.fillRect(2, -10, 12, 20); ctx.fillStyle = '#c62828'; ctx.fillRect(-14, -10, 14, 20);
       ctx.fillStyle = '#ffee58'; ctx.fillRect(21, -10, 3, 6); ctx.fillRect(21, 4, 3, 6);
       ctx.fillStyle = '#222'; ctx.fillRect(-18, -16, 10, 4); ctx.fillRect(-18, 12, 10, 4); ctx.fillRect(10, -16, 10, 4); ctx.fillRect(10, 12, 10, 4);
-      ctx.restore(); ctx.restore();
+      ctx.restore(); ctx.restore(); }
       }
       // もくてきち（パトカーが いるときは おうち）の ほうこう の やじるし
       const tg = police.length ? HOME : MALL;
@@ -238,6 +249,30 @@
     $('pickBtn').addEventListener('click', pick);
     $('getOff').addEventListener('pointerdown', (e) => { e.preventDefault(); getOff(); });
     $('againBtn').addEventListener('click', newTrip);
+    $('goBtn').removeEventListener('click', newTrip); $('goBtn').addEventListener('click', goHome);
+    $('goBtn2').addEventListener('click', newTrip); $('homeGo').addEventListener('click', () => { $('homeOverlay').classList.add('hide'); newTrip(); });
+    let ride = localStorage.getItem('soutaDriveRide') || 'car', diary = [];
+    try { diary = JSON.parse(localStorage.getItem('soutaDriveDiary') || '[]'); } catch (e) {}
+    const USE = {
+      0: ['むしゃむしゃ たべた。あまくて おいしかった！', true], 1: ['ペロペロ たべた。つめたくて おいしかった！', true],
+      2: ['ぎゅっと だっこした。ふわふわで ねむくなった。', false], 3: ['はいて はしってみた。あしが はやくなった きがした！', false],
+      4: ['ゲームを した。むちゅうに なって あっというま だった！', false], 5: ['じてんしゃを てにいれた！ のりかえてみよう。', false],
+      6: ['うでに つけた。かっこよくて うれしい！', false], 7: ['ジャラーンと ひいてみた。ちょっと じょうずに なった！', false],
+      8: ['かぶってみた。おうさまに なった きぶん！', false],
+    };
+    function goHome() { $('shopOverlay').classList.add('hide'); $('clearOverlay').classList.add('hide'); renderHome(); $('homeOverlay').classList.remove('hide'); }
+    function renderHome() {
+      $('homeN').textContent = bag.length; const box = $('homeBag'); box.innerHTML = '';
+      bag.forEach((i, idx) => { const b = document.createElement('button'); b.textContent = ITEMS[i].e; b.style.cssText = 'font-size:1.8rem;margin:2px;border:none;border-radius:10px;background:#fff;padding:4px 8px;cursor:pointer';
+        b.onclick = () => { const u = USE[i]; diary.unshift(ITEMS[i].e + ' ' + ITEMS[i].n + '：' + u[0]); diary = diary.slice(0, 20); localStorage.setItem('soutaDriveDiary', JSON.stringify(diary));
+          if (u[1]) { bag.splice(idx, 1); localStorage.setItem(KEY, JSON.stringify(bag)); } GameAudio.playClearFanfare(); renderHome(); }; box.appendChild(b); });
+      if (!bag.length) box.textContent = '（にもつ なし）';
+      $('diary').innerHTML = diary.length ? '📝 かんそう<br>' + diary.slice(0, 6).join('<br>') : '📝 かんそう：まだ ないよ';
+      const has = bag.includes(5); $('rideBtn').style.display = has ? '' : 'none';
+      $('rideBtn').textContent = ride === 'bike' ? '🚗 くるまに もどす' : '🚲 じてんしゃに のりかえる';
+    }
+    $('rideBtn').addEventListener('click', () => { ride = ride === 'bike' ? 'car' : 'bike'; localStorage.setItem('soutaDriveRide', ride);
+      diary.unshift(ride === 'bike' ? '🚲 くるまを じてんしゃに かえた。かぜが きもちいい！' : '🚗 くるまに もどした。らくちん！'); localStorage.setItem('soutaDriveDiary', JSON.stringify(diary)); renderHome(); });
     window.addEventListener('keydown', (e) => { if (e.key === 'e' || e.key === ' ') { e.preventDefault(); getOff(); } });
     function arrive() {
       playing = false; clearInterval(loop); GameAudio.stopBGM(); GameAudio.playClearFanfare();
@@ -249,10 +284,11 @@
       ITEMS.forEach((it, i) => {
         const d = document.createElement('div'); d.className = 'item';
         d.innerHTML = `<div class="em">${it.e}</div>${it.n}<br>${it.p}えん<br>`;
-        const b = document.createElement('button'); b.textContent = 'かう'; b.disabled = money < it.p;
-        b.onclick = () => { if (money < it.p) return; money -= it.p; bag.push(i); localStorage.setItem(KEY, JSON.stringify(bag)); GameAudio.playClearFanfare(); renderShop(); };
+        const b = document.createElement('button'); b.textContent = 'かう'; b.disabled = money < it.p || bag.length >= 8;
+        b.onclick = () => { if (money < it.p || bag.length >= 8) return; money -= it.p; bag.push(i); localStorage.setItem(KEY, JSON.stringify(bag)); GameAudio.playClearFanfare(); renderShop(); };
         d.appendChild(b); box.appendChild(d);
       });
+      $('shopMoney').textContent = money + '（にもつ ' + bag.length + '/8）';
       $('bag').textContent = bag.length ? bag.map(i => ITEMS[i].e).join('') : '（まだ なにも ないよ）';
     }
     function bindHold(id, k) {
