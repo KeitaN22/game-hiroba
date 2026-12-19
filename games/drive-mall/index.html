@@ -50,6 +50,13 @@
       </p>
       <button class="big-btn" id="startBtn">▶ しゅっぱつ</button>
     </div>
+    <div class="overlay hide" id="jailOverlay">
+      <h2>🚨 ぶつかった！</h2>
+      <p>けいさつに つうほうされて ろうやに いれられたよ！<br>🔒 ピッキングで だっしゅつしよう。<br>みどりの ところで 🔓 を おして、<b>3かい</b> せいこうしたら でられるよ！</p>
+      <canvas id="lock" width="200" height="200" style="background:#222;border-radius:50%"></canvas>
+      <div style="font-size:1.2rem;margin:6px 0">せいこう <b id="lockN">0</b> / 3</div>
+      <button class="big-btn" id="pickBtn">🔓 あける！</button>
+    </div>
     <div class="overlay hide" id="shopOverlay">
       <h2>🏬 ショッピングモール</h2>
       <div>💰 のこり <b id="shopMoney">0</b>えん</div>
@@ -110,7 +117,8 @@
       car.a += steer * 2.4 * dt * Math.min(1, Math.abs(car.v) / 90) * (car.v < 0 ? -1 : 1);
       car.x += Math.cos(car.a) * car.v * dt; car.y += Math.sin(car.a) * car.v * dt;
       car.x = Math.max(20, Math.min(WORLD - 20, car.x)); car.y = Math.max(20, Math.min(WORLD - 20, car.y));
-      for (let i = coins.length - 1; i >= 0; i--) if (Math.hypot(coins[i].x - car.x, coins[i].y - car.y) < 36) { coins.splice(i, 1); coinsGot++; money += 50; GameAudio.playClearFanfare(); $('coins').textContent = coinsGot; $('money').textContent = money; }
+      for (let i = coins.length - 1; i >= 0; i--) if (Math.hypot(coins[i].x - car.x, coins[i].y - car.y) < 36) { coins.splice(i, 1); coinsGot++; money += 100; GameAudio.playClearFanfare(); $('coins').textContent = coinsGot; $('money').textContent = money; }
+      if (buildings.some(b => car.x > b.x - 6 && car.x < b.x + b.w + 6 && car.y > b.y - 6 && car.y < b.y + b.h + 6)) { crash(); return; }
       const d = Math.hypot(MALL.x - car.x, MALL.y - car.y); $('dist').textContent = Math.round(d / 10);
       if (d < 70 && Math.abs(car.v) < 400) { arrive(); return; }
       draw();
@@ -150,6 +158,33 @@
         ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -14); ctx.lineTo(-4, 0); ctx.lineTo(-10, 14); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
       }
     }
+    let lockLoop = null, lockA = 0, lockG = 0, lockOk = 0, lockSpd = 3;
+    const GW = 0.9; // みどりの ひろさ（ラジアン）
+    function crash() {
+      playing = false; clearInterval(loop); GameAudio.stopBGM(); GameAudio.playFailBuzz();
+      hold = { u: false, d: false, l: false, r: false };
+      lockOk = 0; $('lockN').textContent = 0; newGreen();
+      $('jailOverlay').classList.remove('hide');
+      clearInterval(lockLoop); lockLoop = setInterval(lockTick, 16);
+    }
+    function newGreen() { lockG = Math.random() * Math.PI * 2; lockA = lockG + Math.PI; lockSpd = 3 + lockOk * 0.8; }
+    function lockTick() {
+      lockA = (lockA + lockSpd * 0.016) % (Math.PI * 2);
+      const c = $('lock').getContext('2d'); c.clearRect(0, 0, 200, 200);
+      c.lineWidth = 22; c.strokeStyle = '#555'; c.beginPath(); c.arc(100, 100, 70, 0, 7); c.stroke();
+      c.strokeStyle = '#43a047'; c.beginPath(); c.arc(100, 100, 70, lockG - GW / 2, lockG + GW / 2); c.stroke();
+      c.strokeStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.moveTo(100, 100); c.lineTo(100 + Math.cos(lockA) * 86, 100 + Math.sin(lockA) * 86); c.stroke();
+      c.font = '30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🔒', 100, 100);
+    }
+    function pick() {
+      if ($('jailOverlay').classList.contains('hide')) return;
+      let d = Math.abs(((lockA - lockG + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      if (d <= GW / 2) {
+        lockOk++; $('lockN').textContent = lockOk; GameAudio.playClearFanfare();
+        if (lockOk >= 3) { clearInterval(lockLoop); $('jailOverlay').classList.add('hide'); newTrip(); } else newGreen();
+      } else { GameAudio.playFailBuzz(); $('lockN').textContent = lockOk + '（しっぱい！）'; }
+    }
+    $('pickBtn').addEventListener('click', pick);
     function arrive() {
       playing = false; clearInterval(loop); GameAudio.stopBGM(); GameAudio.playClearFanfare();
       renderShop(); $('shopOverlay').classList.remove('hide');
