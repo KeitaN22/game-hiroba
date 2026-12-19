@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの ドライブ</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(180deg, #90caf9 0%, #c5e1a5 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 400px; }
+  .hud { display: flex; justify-content: center; gap: 14px; font-size: 1.05rem; font-weight: bold; color: #111; background: rgba(255,255,255,0.94); border-radius: 16px; padding: 8px 12px; margin-bottom: 8px; flex-wrap: wrap; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: 0 8px 0 rgba(0,0,0,0.3); touch-action: none; background: #7cb342; }
+  .pad { display: grid; grid-template-columns: repeat(3, 76px); gap: 6px; justify-content: center; margin-top: 10px; }
+  .pad button { height: 58px; font-size: 1.8rem; border: none; border-radius: 14px; background: #FF9A56; color: #fff; box-shadow: 0 5px 0 #c96e2e; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+  .pad button.on { transform: translateY(3px); box-shadow: 0 2px 0 #c96e2e; }
+  .hint { text-align: center; color: #234; font-size: .8rem; margin-top: 8px; font-weight: bold; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.82); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 16px; box-sizing: border-box; overflow-y: auto; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.5rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 12px; line-height: 1.7; }
+  .shop { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+  .item { background: #fff; color: #111; border-radius: 14px; padding: 8px 2px; font-weight: bold; font-size: .8rem; }
+  .item .em { font-size: 2rem; }
+  .item button { margin-top: 4px; border: none; border-radius: 999px; padding: 4px 10px; background: #43a047; color: #fff; font-weight: bold; cursor: pointer; }
+  .item button:disabled { background: #aaa; }
+  .bag { margin: 8px 0; font-size: 1.3rem; min-height: 30px; word-break: break-all; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud"><span>💰 おかね <span id="money">0</span>えん</span><span>🪙 ひろった <span id="coins">0</span></span><span>🧭 モールまで <span id="dist">?</span>m</span></div>
+    <canvas id="cv" width="360" height="400"></canvas>
+    <div class="pad">
+      <span></span><button id="bUp">⬆️</button><span></span>
+      <button id="bLeft">⬅️</button><button id="bDown">⬇️</button><button id="bRight">➡️</button>
+    </div>
+    <div class="hint">⬆️ すすむ ／ ⬇️ ブレーキ・バック ／ ⬅️➡️ ハンドル　みちから でると おそくなるよ。🧭 の やじるしの ほうへ！</div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🚗 ドライブ</h2>
+      <p>
+        やじるしボタンで くるまを うんてんして、<br>
+        🏬 <b>ショッピングモール</b> まで いこう！<br>
+        みちに おちている 🪙 を ひろうと おかねが ふえるよ。<br>
+        モールに ついたら、すきな ものを <b>かいもの</b> できるよ！
+      </p>
+      <button class="big-btn" id="startBtn">▶ しゅっぱつ</button>
+    </div>
+    <div class="overlay hide" id="shopOverlay">
+      <h2>🏬 ショッピングモール</h2>
+      <div>💰 のこり <b id="shopMoney">0</b>えん</div>
+      <div class="shop" id="shop"></div>
+      <div>🎒 もちもの</div>
+      <div class="bag" id="bag"></div>
+      <button class="big-btn" id="goBtn">🚗 つぎの ドライブへ</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../hero.js?v=24"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+    const cv = $('cv'), ctx = cv.getContext('2d'), VW = 360, VH = 400, WORLD = 1600;
+    const ROADS = [200, 600, 1000, 1400], RW = 120;
+    const MALL = { x: 1200, y: 1000 }; // モールの いりぐち
+    const KEY = 'soutaDriveBag';
+    const ITEMS = [
+      { e: '🍎', n: 'りんご', p: 50 }, { e: '🍦', n: 'アイス', p: 100 }, { e: '🧸', n: 'ぬいぐるみ', p: 250 },
+      { e: '👟', n: 'くつ', p: 400 }, { e: '🎮', n: 'ゲーム', p: 700 }, { e: '🚲', n: 'じてんしゃ', p: 1000 },
+      { e: '⌚', n: 'とけい', p: 1500 }, { e: '🎸', n: 'ギター', p: 2000 }, { e: '👑', n: 'おうかん', p: 3000 },
+    ];
+    let bag; try { bag = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { bag = []; }
+    let car, money, coinsGot, coins, buildings, playing = false, loop = null, last = 0, hold = { u: false, d: false, l: false, r: false };
+
+    function onRoad(x, y) { return ROADS.some(r => Math.abs(x - r) < RW / 2) || ROADS.some(r => Math.abs(y - r) < RW / 2); }
+    function makeWorld() {
+      buildings = [];
+      const colors = ['#ef9a9a', '#90caf9', '#fff59d', '#ce93d8', '#a5d6a7', '#ffcc80'];
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+        const x0 = ROADS[i] + RW / 2 + 12, x1 = ROADS[i + 1] - RW / 2 - 12, y0 = ROADS[j] + RW / 2 + 12, y1 = ROADS[j + 1] - RW / 2 - 12;
+        if (i === 2 && j === 1) { buildings.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0, c: '#f48fb1', mall: true }); continue; }
+        const cols = 2, rows = 2, bw = (x1 - x0) / cols, bh = (y1 - y0) / rows;
+        for (let a = 0; a < cols; a++) for (let b = 0; b < rows; b++) buildings.push({ x: x0 + a * bw + 4, y: y0 + b * bh + 4, w: bw - 8, h: bh - 8, c: colors[(i * 3 + j * 2 + a + b * 2) % colors.length], e: ['🏠', '🏡', '🏢', '🌳', '🏪'][(i + j + a + b) % 5] });
+      }
+      coins = [];
+      while (coins.length < 14) {
+        const horiz = Math.random() < 0.5, r = ROADS[Math.floor(Math.random() * 4)], p = 100 + Math.random() * 1400;
+        coins.push(horiz ? { x: p, y: r } : { x: r, y: p });
+      }
+    }
+    function newTrip() {
+      car = { x: 200, y: 1450, a: -Math.PI / 2, v: 0 };
+      money = 300 + Math.floor(Math.random() * 6) * 100; coinsGot = 0; makeWorld();
+      $('coins').textContent = 0; $('money').textContent = money;
+      $('shopOverlay').classList.add('hide'); $('startOverlay').classList.add('hide');
+      playing = true; last = Date.now(); GameAudio.playBGM(); clearInterval(loop); loop = setInterval(tick, 16);
+    }
+    function tick() {
+      const now = Date.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const road = onRoad(car.x, car.y), maxV = road ? 300 : 80;
+      if (hold.u) car.v += 260 * dt; else if (hold.d) car.v -= (car.v > 0 ? 520 : 180) * dt; else car.v *= Math.pow(0.5, dt * 1.2);
+      car.v = Math.max(-100, Math.min(maxV, car.v));
+      if (!road && car.v > maxV) car.v -= 300 * dt;
+      const steer = (hold.r ? 1 : 0) - (hold.l ? 1 : 0);
+      car.a += steer * 2.4 * dt * Math.min(1, Math.abs(car.v) / 90) * (car.v < 0 ? -1 : 1);
+      car.x += Math.cos(car.a) * car.v * dt; car.y += Math.sin(car.a) * car.v * dt;
+      car.x = Math.max(20, Math.min(WORLD - 20, car.x)); car.y = Math.max(20, Math.min(WORLD - 20, car.y));
+      for (let i = coins.length - 1; i >= 0; i--) if (Math.hypot(coins[i].x - car.x, coins[i].y - car.y) < 36) { coins.splice(i, 1); coinsGot++; money += 50; GameAudio.playClearFanfare(); $('coins').textContent = coinsGot; $('money').textContent = money; }
+      const d = Math.hypot(MALL.x - car.x, MALL.y - car.y); $('dist').textContent = Math.round(d / 10);
+      if (d < 70 && Math.abs(car.v) < 400) { arrive(); return; }
+      draw();
+    }
+    function draw() {
+      const cx = Math.max(0, Math.min(WORLD - VW, car.x - VW / 2)), cy = Math.max(0, Math.min(WORLD - VH, car.y - VH / 2 - 30));
+      ctx.save(); ctx.translate(-cx, -cy);
+      ctx.fillStyle = '#7cb342'; ctx.fillRect(cx, cy, VW, VH);
+      ctx.fillStyle = '#555';
+      ROADS.forEach(r => { ctx.fillRect(r - RW / 2, 0, RW, WORLD); ctx.fillRect(0, r - RW / 2, WORLD, RW); });
+      ctx.strokeStyle = '#fdd835'; ctx.lineWidth = 3; ctx.setLineDash([26, 22]);
+      ROADS.forEach(r => { ctx.beginPath(); ctx.moveTo(r, 0); ctx.lineTo(r, WORLD); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, r); ctx.lineTo(WORLD, r); ctx.stroke(); });
+      ctx.setLineDash([]);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      buildings.forEach(b => {
+        if (b.x > cx + VW || b.x + b.w < cx || b.y > cy + VH || b.y + b.h < cy) return;
+        ctx.fillStyle = b.c; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 3; ctx.strokeRect(b.x, b.y, b.w, b.h);
+        if (b.mall) { ctx.fillStyle = '#fff'; ctx.fillRect(b.x + 20, b.y + b.h - 70, b.w - 40, 46); ctx.fillStyle = '#c2185b'; ctx.font = 'bold 26px sans-serif'; ctx.fillText('🏬 MALL', b.x + b.w / 2, b.y + b.h / 2 - 20); ctx.font = 'bold 18px sans-serif'; ctx.fillText('ショッピングモール', b.x + b.w / 2, b.y + b.h - 47); }
+        else { ctx.font = '34px sans-serif'; ctx.fillText(b.e, b.x + b.w / 2, b.y + b.h / 2); }
+      });
+      // ゴールの しるし
+      ctx.fillStyle = 'rgba(255,235,59,.6)'; ctx.beginPath(); ctx.arc(MALL.x, MALL.y, 60 + Math.sin(Date.now() / 200) * 6, 0, 7); ctx.fill();
+      ctx.font = '30px sans-serif'; ctx.fillText('🅿️', MALL.x, MALL.y);
+      coins.forEach(c => { ctx.font = '26px sans-serif'; ctx.fillText('🪙', c.x, c.y); });
+      // くるま
+      ctx.save(); ctx.translate(car.x, car.y); ctx.rotate(car.a);
+      ctx.fillStyle = '#e53935'; ctx.beginPath(); ctx.roundRect(-24, -13, 48, 26, 7); ctx.fill();
+      ctx.fillStyle = '#b3e5fc'; ctx.fillRect(2, -10, 12, 20); ctx.fillStyle = '#c62828'; ctx.fillRect(-14, -10, 14, 20);
+      ctx.fillStyle = '#ffee58'; ctx.fillRect(21, -10, 3, 6); ctx.fillRect(21, 4, 3, 6);
+      ctx.fillStyle = '#222'; ctx.fillRect(-18, -16, 10, 4); ctx.fillRect(-18, 12, 10, 4); ctx.fillRect(10, -16, 10, 4); ctx.fillRect(10, 12, 10, 4);
+      ctx.restore(); ctx.restore();
+      // モールの ほうこう の やじるし
+      const ang = Math.atan2(MALL.y - car.y, MALL.x - car.x), dist = Math.hypot(MALL.x - car.x, MALL.y - car.y);
+      if (dist > 160) {
+        const ax = VW / 2 + Math.cos(ang) * 120, ay = VH / 2 - 30 + Math.sin(ang) * 120;
+        ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang); ctx.fillStyle = '#ffeb3b'; ctx.strokeStyle = '#333'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -14); ctx.lineTo(-4, 0); ctx.lineTo(-10, 14); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      }
+    }
+    function arrive() {
+      playing = false; clearInterval(loop); GameAudio.stopBGM(); GameAudio.playClearFanfare();
+      renderShop(); $('shopOverlay').classList.remove('hide');
+    }
+    function renderShop() {
+      $('shopMoney').textContent = money;
+      const box = $('shop'); box.innerHTML = '';
+      ITEMS.forEach((it, i) => {
+        const d = document.createElement('div'); d.className = 'item';
+        d.innerHTML = `<div class="em">${it.e}</div>${it.n}<br>${it.p}えん<br>`;
+        const b = document.createElement('button'); b.textContent = 'かう'; b.disabled = money < it.p;
+        b.onclick = () => { if (money < it.p) return; money -= it.p; bag.push(i); localStorage.setItem(KEY, JSON.stringify(bag)); GameAudio.playClearFanfare(); renderShop(); };
+        d.appendChild(b); box.appendChild(d);
+      });
+      $('bag').textContent = bag.length ? bag.map(i => ITEMS[i].e).join('') : '（まだ なにも ないよ）';
+    }
+    function bindHold(id, k) {
+      const b = $(id), on = (e) => { e.preventDefault(); hold[k] = true; b.classList.add('on'); }, off = () => { hold[k] = false; b.classList.remove('on'); };
+      b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+    }
+    bindHold('bUp', 'u'); bindHold('bDown', 'd'); bindHold('bLeft', 'l'); bindHold('bRight', 'r');
+    const KM = { ArrowUp: 'u', w: 'u', ArrowDown: 'd', s: 'd', ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r' };
+    window.addEventListener('keydown', (e) => { const k = KM[e.key]; if (k) { e.preventDefault(); hold[k] = true; } });
+    window.addEventListener('keyup', (e) => { const k = KM[e.key]; if (k) hold[k] = false; });
+    $('startBtn').addEventListener('click', newTrip);
+    $('goBtn').addEventListener('click', newTrip);
+    car = { x: 200, y: 1450, a: -Math.PI / 2, v: 0 }; makeWorld(); draw();
+  </script>
+</body>
+</html>

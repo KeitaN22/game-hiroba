@@ -742,4 +742,12 @@ const GAMES = [
     path: 'games/frog-jump/index.html',
     desc: 'ゆれる ハスの はっぱを タイミングよく とびうつって、どこまで いけるかな？',
   },
+  {
+    id: 'drive-mall',
+    title: 'そうすけの ドライブ',
+    emoji: '🚗',
+    color: '#e53935',
+    path: 'games/drive-mall/index.html',
+    desc: 'やじるしボタンで うんてんして、ショッピングモールで かいものしよう！',
+  },
 ];
