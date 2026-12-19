@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの カエルジャンプ</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(180deg, #4dd0e1 0%, #00838f 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 400px; }
+  .hud { display: flex; justify-content: center; gap: 18px; font-size: 1.1rem; font-weight: bold; color: #111; background: rgba(255,255,255,0.93); border-radius: 16px; padding: 8px 14px; margin-bottom: 10px; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: 0 8px 0 rgba(0,0,0,0.3); touch-action: manipulation; cursor: pointer; }
+  .hint { text-align: center; color: #e0f7fa; font-size: .85rem; margin-top: 8px; font-weight: bold; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.8); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud"><span>🐸 ジャンプ: <span id="score">0</span>かい</span></div>
+    <canvas id="cv" width="360" height="480"></canvas>
+    <div class="hint">ハスの はっぱが うえに きたら タップ！ ジャンプするよ（スペースキーでも OK）</div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🐸 カエルジャンプ</h2>
+      <p>
+        いけの ハスの はっぱを とびうつろう！<br>
+        うえの はっぱが カエルの <b>まうえ</b> に きた しゅんかんに <b>タップ</b>！<br>
+        ずれていたら ドボン！ おしまい。<br>
+        すすむほど はっぱが ちいさく、はやく なるよ。
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <h2>💦 ドボン！</h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=9"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+    const cv = $('cv'), ctx = cv.getContext('2d'), W = 360, H = 480, GAP = 80, BASE = 360;
+    let pads, row, score, state = 'idle', loop = null, last = 0, t = 0, jump = null, fx = W / 2, camRow = 0, splash = 0, fall = 0;
+
+    function padW(r) { return Math.max(48, 96 - r * 2); }
+    function padSpeed(r) { return Math.min(3.6, 1.1 + r * 0.07); }
+    function padX(r, time) {
+      const p = pads[r], w = padW(r), amp = (W - w) / 2 - 10;
+      return W / 2 + amp * Math.sin(p.ph + time * padSpeed(r) * p.dir);
+    }
+    function ensure(r) { while (pads.length <= r + 4) pads.push({ ph: Math.random() * 6.28, dir: Math.random() < 0.5 ? 1 : -1 }); }
+    const yOf = (r) => BASE - (r - camRow) * GAP;
+
+    function tick() {
+      const now = Date.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+      camRow += (row - camRow) * Math.min(1, dt * 6);
+      ensure(row);
+      if (state === 'run' && jump) {
+        const k = Math.min(1, (t - jump.t0) / 0.38);
+        if (k >= 1) {
+          const nx = padX(row + 1, t), hit = Math.abs(nx - fx) <= padW(row + 1) / 2 + 4;
+          if (hit) { row++; score++; $('score').textContent = score; jump = null; GameAudio.playClearFanfare(); ensure(row); }
+          else { state = 'fall'; fall = 0; splash = 1; GameAudio.playFailBuzz(); }
+        }
+      }
+      if (state === 'fall') { fall += dt; if (fall > 0.9) end(); }
+      draw();
+    }
+    function frogPos() {
+      if (state === 'fall') return { x: fx, y: yOf(row + 1) + fall * 120, drop: true };
+      if (jump) { const k = Math.min(1, (t - jump.t0) / 0.38); const y0 = yOf(row), y1 = yOf(row + 1); return { x: fx, y: y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * 28 }; }
+      return { x: padX(row, t), y: yOf(row) };
+    }
+    function draw() {
+      const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#26c6da'); g.addColorStop(1, '#00838f');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) { const y = ((i * 90 + (camRow * GAP)) % (H + 40)); ctx.beginPath(); ctx.ellipse(70 + i * 50, H - y, 26, 6, 0, 0, 7); ctx.stroke(); }
+      for (let r = Math.max(0, Math.floor(camRow) - 2); r <= Math.floor(camRow) + 6; r++) {
+        if (!pads[r]) continue; const y = yOf(r); if (y < -40 || y > H + 40) continue;
+        const x = padX(r, t), w = padW(r);
+        ctx.fillStyle = '#2e7d32'; ctx.beginPath(); ctx.ellipse(x, y + 4, w / 2, 15, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#66bb6a'; ctx.beginPath(); ctx.ellipse(x, y, w / 2, 15, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#00838f'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w / 2, y - 4); ctx.lineTo(x + w / 2, y + 4); ctx.fill();
+        if (r % 5 === 4) { ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🌸', x - w / 4, y - 3); }
+      }
+      if (state !== 'idle' || true) {
+        const f = frogPos(); ctx.font = '36px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        if (f.drop) { ctx.globalAlpha = Math.max(0, 1 - fall * 1.2); }
+        ctx.fillText('🐸', f.x, f.y - 12); ctx.globalAlpha = 1;
+        if (splash > 0 && state === 'fall') { ctx.strokeStyle = 'rgba(255,255,255,' + Math.max(0, 1 - fall) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(f.x, yOf(row + 1) + 4, 14 + fall * 50, 5 + fall * 14, 0, 0, 7); ctx.stroke(); }
+      }
+    }
+    function press() {
+      if (state !== 'run' || jump) return;
+      jump = { t0: t }; fx = padX(row, t); GameAudio.playClickTick();
+    }
+    function end() {
+      state = 'idle'; clearInterval(loop); GameAudio.stopBGM();
+      $('endText').textContent = `${score}かい ジャンプしたよ！`;
+      $('endOverlay').classList.remove('hide');
+      if (score > 0) Leaderboard.showRankFlow({ gameId: 'frog-jump', score, higherIsBetter: true, unit: 'かい', title: '🐸 カエルジャンプ ランキング' });
+    }
+    function start() {
+      pads = []; row = 0; camRow = 0; score = 0; jump = null; t = 0; fall = 0; splash = 0; ensure(0); pads[0].ph = 0;
+      $('score').textContent = '0'; $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
+      state = 'run'; last = Date.now(); GameAudio.playBGM(); clearInterval(loop); loop = setInterval(tick, 16);
+    }
+    cv.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+    window.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); press(); } });
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
+    pads = []; row = 0; ensure(0); draw();
+  </script>
+</body>
+</html>

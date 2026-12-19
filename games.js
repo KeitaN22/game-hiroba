@@ -734,4 +734,12 @@ const GAMES = [
     path: 'games/tug-of-war/index.html',
     desc: '5にん たい 5にんの つなひき！ずっと れんだして、つよい あいてチームに かとう！',
   },
+  {
+    id: 'frog-jump',
+    title: 'そうすけの カエルジャンプ',
+    emoji: '🐸',
+    color: '#26a69a',
+    path: 'games/frog-jump/index.html',
+    desc: 'ゆれる ハスの はっぱを タイミングよく とびうつって、どこまで いけるかな？',
+  },
 ];
