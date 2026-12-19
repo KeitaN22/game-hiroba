@@ -73,7 +73,7 @@
         const lane = document.createElement('div'); lane.className = 'lane';
         lane.innerHTML = `<div class="goal"></div><div class="runner ${i === 0 ? 'me' : ''}">${e}</div>`;
         t.appendChild(lane);
-        runners.push({ el: lane.querySelector('.runner'), x: 0, me: i === 0, done: false, rate: 2.6 + round * 0.2 + Math.random() * 0.6, t: 0.3 + Math.random() * 0.3 });
+        runners.push({ el: lane.querySelector('.runner'), x: 0, me: i === 0, done: false, rate: 4.0 + round * 0.3 + Math.random() * 0.8, t: 0.3 + Math.random() * 0.3 });
       });
       laneW = t.clientWidth - 14 - 44;
     }
