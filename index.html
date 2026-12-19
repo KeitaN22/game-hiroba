@@ -81,6 +81,14 @@
     .empty-hint { text-align: center; padding: 30px; font-weight: bold; }
   </style>
 
+  <script>
+    // あたらしい BGM（audio.js）を ぜんぶの ゲームで すぐ つかえるように、ふるい キャッシュを いちど こうしんする
+    try {
+      if (localStorage.getItem('soutaAudioV') !== '2') {
+        fetch('audio.js?v=13', { cache: 'reload' }).then(() => localStorage.setItem('soutaAudioV', '2')).catch(() => {});
+      }
+    } catch (e) {}
+  </script>
   <script src="games.js?v=129"></script>
   <script src="hero.js?v=23"></script>
   <script>
