@@ -114,7 +114,22 @@
       `<div style="${SB}background:#e53935;border:3px solid #fff;border-radius:6px;padding:3px 0;color:#fff"><div style="font-size:1rem;line-height:1">〒</div><div style="font-size:.6rem">ゆうびんきょく</div></div>${POLE}`,
       `<div style="${SB}background:linear-gradient(#f06292,#ad1457);border:3px solid #fff;border-radius:10px;padding:3px 0;color:#fff;box-shadow:0 0 0 3px #ad1457"><div style="font-size:.9rem;letter-spacing:2px">🏬 MALL</div><div style="font-size:.55rem">ショッピングモール</div></div>${POLE}`,
     ];
-    const benches = [], signTiles = {};
+    const benches = [], signTiles = {}, trashTiles = {};
+    // もちものの ごうけい（モールの もの + もちかえり + ゲーセンの もの）は 20こまで
+    const totalItems = () => mbag.length + takeout.length + prizes.length;
+    const MAXITEMS = 20;
+    function openTrash() {
+      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">🗑️ ゴミばこ</div><div id="m" style="${MSG}"></div><button id="b" style="${BS}background:#e53935;box-shadow:0 3px 0 #b71c1c">🗑️ ぜんぶ すてる</button>`);
+      const upd = () => { o.querySelector('#m').textContent = totalItems() ? `いま もちものは ${totalItems()}こ（${MAXITEMS}こまで）。ぜんぶ すてて 0こに もどす？ すてたら もどせないよ。` : 'もちものは 0こだよ。すてる ものは ないよ。'; };
+      upd();
+      o.querySelector('#b').onclick = () => {
+        if (!totalItems()) return;
+        mbag = []; takeout = []; prizes = []; usedLog = [];
+        ['soutaTownBag', 'soutaTakeout', 'soutaTownPrizes', 'soutaTownUsed', 'soutaHeldPrize'].forEach(k => localStorage.removeItem(k));
+        refreshTake(); refreshHud(); o.querySelector('#m').textContent = '🗑️ ぜんぶ すてたよ！ もちものは 0こに もどったよ。'; say('🗑️ もちものを ぜんぶ すてた！ 0こ');
+      };
+    }
+    const TRASH = { name: 'ゴミばこ', emoji: '🗑️', open: openTrash };
     // たべものや（ぜんぶ むりょう！）：かんばんの ばんごう → メニュー
     const FOODS = {
       1: { name: 'ラーメンやさん', emoji: '🍜', items: ['しょうゆラーメン', 'みそラーメン', 'しおラーメン', 'とんこつラーメン', 'カレーラーメン', 'チャーシューメン'] },
@@ -234,7 +249,7 @@
       const upd = () => { o.querySelector('#mo').textContent = `💰 おかね ${money()}えん`; o.querySelector('#pz').textContent = prizes.length ? '🎁 とった もの：' + prizes.map(p => p.split(' ')[0]).join(' ') : ''; };
       upd(); let busy = false;
       o.querySelector('#b').onclick = () => {
-        if (busy) return; if (money() < 100) { o.querySelector('#m').textContent = 'おかねが たりないよ。ATMで ふやしてきてね🏧'; return; }
+        if (busy) return; if (totalItems() >= MAXITEMS) { o.querySelector('#m').textContent = '🎒 もちものが 20こで いっぱい！ ゴミばこに すててきてね🗑️'; return; } if (money() < 100) { o.querySelector('#m').textContent = 'おかねが たりないよ。ATMで ふやしてきてね🏧'; return; }
         busy = true; localStorage.setItem(MONEY_KEY, String(money() - 100)); refreshHud(); upd();
         const cl = o.querySelector('#claw'); cl.style.left = (20 + Math.random() * 60) + '%'; o.querySelector('#m').textContent = 'うごいてる…'; beep(440, .1);
         setTimeout(() => { cl.style.top = '40px'; }, 1100);
@@ -282,8 +297,8 @@
         o.querySelector('#mo').textContent = `💰 おかね ${money()}えん`; o.querySelector('#bn').textContent = mbag.length;
         const sh = o.querySelector('#sh'); sh.innerHTML = '';
         MALL_ITEMS.forEach((it, i) => { const d = document.createElement('div'); d.style.cssText = 'background:#fff;border-radius:10px;padding:6px 2px;font-size:.7rem;font-weight:bold;color:#111';
-          d.innerHTML = `<div style="font-size:1.6rem">${it.e}</div>${it.n}<br>${it.p}えん<br>`; const b = document.createElement('button'); b.textContent = 'かう'; b.style.cssText = 'margin-top:3px;border:none;border-radius:999px;padding:3px 10px;background:#43a047;color:#fff;font-weight:bold;cursor:pointer'; b.disabled = money() < it.p || mbag.length >= 8; if (b.disabled) b.style.background = '#aaa';
-          b.onclick = () => { if (money() < it.p || mbag.length >= 8) return; localStorage.setItem(MONEY_KEY, String(money() - it.p)); mbag.push(i); localStorage.setItem('soutaTownBag', JSON.stringify(mbag)); refreshHud(); o.querySelector('#m').textContent = `${it.e} ${it.n}を かったよ！`; draw(); }; d.appendChild(b); sh.appendChild(d); });
+          d.innerHTML = `<div style="font-size:1.6rem">${it.e}</div>${it.n}<br>${it.p}えん<br>`; const b = document.createElement('button'); b.textContent = 'かう'; b.style.cssText = 'margin-top:3px;border:none;border-radius:999px;padding:3px 10px;background:#43a047;color:#fff;font-weight:bold;cursor:pointer'; b.disabled = money() < it.p || mbag.length >= 8 || totalItems() >= MAXITEMS; if (b.disabled) b.style.background = '#aaa';
+          b.onclick = () => { if (money() < it.p || mbag.length >= 8 || totalItems() >= MAXITEMS) return; localStorage.setItem(MONEY_KEY, String(money() - it.p)); mbag.push(i); localStorage.setItem('soutaTownBag', JSON.stringify(mbag)); refreshHud(); o.querySelector('#m').textContent = `${it.e} ${it.n}を かったよ！`; draw(); }; d.appendChild(b); sh.appendChild(d); });
         const bg = o.querySelector('#bag'); bg.innerHTML = mbag.length ? '' : '（なにも ないよ）';
         mbag.forEach((i, idx) => { const it = MALL_ITEMS[i], b = document.createElement('button'); b.textContent = it.e; b.style.cssText = 'font-size:1.5rem;border:none;background:#fff;border-radius:10px;margin:2px;cursor:pointer';
           b.onclick = () => { o.querySelector('#m').textContent = `${it.e} ${it.n}：${it.use}`; if (it.eat) { logUsed({ t: 'm', i }); mbag.splice(idx, 1); localStorage.setItem('soutaTownBag', JSON.stringify(mbag)); draw(); } }; bg.appendChild(b); });
@@ -296,7 +311,7 @@
       6: { name: 'びょういん', emoji: '🏥', btn: 'はいる', open: openHospital }, 7: { name: 'ペットショップ', emoji: '🐾', btn: 'はいる', open: openPets },
       10: { name: 'ゆうびんきょく', emoji: '〒', btn: 'はいる', open: openPost }, 11: { name: 'ショッピングモール', emoji: '🏬', btn: 'はいる', open: openMall },
     };
-    function foodHere() { const i = signTiles[pos.x + ',' + pos.y]; return i !== undefined ? (FOODS[i] || PLACES[i] || null) : null; }
+    function foodHere() { const key = pos.x + ',' + pos.y; if (trashTiles[key]) return TRASH; const i = signTiles[key]; return i !== undefined ? (FOODS[i] || PLACES[i] || null) : null; }
     function openFood(f) {
       foodOpen = true;
       const o = document.createElement('div');
@@ -309,7 +324,7 @@
         const a = document.createElement('button'); a.textContent = '🍴 ここで'; a.style.cssText = st + 'background:#FF9A56;box-shadow:0 3px 0 #c96e2e';
         a.onclick = () => { $('foodMsg').textContent = `${f.emoji} ${it}を もぐもぐ… おいしい〜！ ごちそうさま！`; };
         const t = document.createElement('button'); t.textContent = '🛍️ もちかえり'; t.style.cssText = st + 'background:#43a047;box-shadow:0 3px 0 #2e7d32';
-        t.onclick = () => { takeout.push(f.emoji + ' ' + it); takeout = takeout.slice(-12); localStorage.setItem('soutaTakeout', JSON.stringify(takeout)); refreshTake(); $('foodMsg').textContent = `🛍️ ${it}を もちかえりに したよ！ ベンチに すわって たべよう。`; };
+        t.onclick = () => { if (totalItems() >= MAXITEMS) { $('foodMsg').textContent = '🎒 もちものが 20こで いっぱい！ ゴミばこに すてよう🗑️'; return; } takeout.push(f.emoji + ' ' + it); takeout = takeout.slice(-12); localStorage.setItem('soutaTakeout', JSON.stringify(takeout)); refreshTake(); $('foodMsg').textContent = `🛍️ ${it}を もちかえりに したよ！ ベンチに すわって たべよう。`; };
         row.appendChild(a); row.appendChild(t); o.querySelector('#foodList').appendChild(row); });
       o.querySelector('#foodClose').onclick = () => { o.remove(); foodOpen = false; };
     }
@@ -325,6 +340,7 @@
         const k = decoK++;
         if (k % 3 === 0) { signTiles[x + ',' + y] = Math.floor(k / 3) % SIGNS.length; deco(x, y, '', `<div class="sg">${SIGNS[Math.floor(k / 3) % SIGNS.length]}</div>`); }
         else if (k % 3 === 1) { deco(x, y, '', BENCH); benches.push(x + ',' + y); }
+        else { trashTiles[x + ',' + y] = true; deco(x, y, '', '<div style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:26px;height:36px"><div style="position:absolute;top:0;left:-3px;right:-3px;height:6px;background:#546e7a;border-radius:3px"></div><div style="position:absolute;top:6px;left:0;right:0;bottom:0;background:linear-gradient(90deg,#78909c,#b0bec5 40%,#78909c);border-radius:0 0 5px 5px"></div><div style="position:absolute;top:12px;left:5px;right:5px;bottom:4px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.25) 0 2px,transparent 2px 6px)"></div></div>'); }
       }
     }
 
