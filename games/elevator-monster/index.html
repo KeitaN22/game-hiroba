@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの エレベーター</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(180deg, #485563 0%, #29323c 100%); background-attachment: fixed; }
+  .stage-wrap { position: relative; width: 100%; max-width: 420px; }
+  .hud { display: flex; justify-content: center; gap: 12px; font-size: 1rem; font-weight: bold; color: #111; background: rgba(255,255,255,0.93); border-radius: 16px; padding: 8px 12px; margin-bottom: 8px; flex-wrap: wrap; }
+  .msg { text-align: center; min-height: 28px; font-weight: bold; font-size: 1.1rem; color: #ffe9a8; margin-bottom: 6px; }
+  .msg.bad { color: #ff8a80; }
+  .shaft { position: relative; height: 230px; background: linear-gradient(180deg, #cfd8dc, #b0bec5); border: 6px solid #546e7a; border-radius: 16px; overflow: hidden; }
+  .floorSign { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); background: #111; color: #ff5252; font-weight: bold; font-size: 1.3rem; padding: 2px 14px; border-radius: 8px; font-family: monospace; z-index: 4; }
+  .inside { position: absolute; left: 20%; right: 20%; top: 42px; bottom: 0; background: #eceff1; border: 4px solid #78909c; border-bottom: none; display: flex; align-items: flex-end; justify-content: center; flex-wrap: wrap; padding: 4px; font-size: 1.1rem; overflow: hidden; z-index: 1; }
+  .door { position: absolute; top: 42px; bottom: 0; width: 30%; background: repeating-linear-gradient(90deg, #90a4ae 0 6px, #78909c 6px 12px); z-index: 3; transition: transform .25s; }
+  .door.l { left: 20%; } .door.r { right: 20%; }
+  .open .door.l { transform: translateX(-100%); } .open .door.r { transform: translateX(100%); }
+  .visitor { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); font-size: 4.5rem; z-index: 5; line-height: 1; transition: bottom .3s; }
+  .visitor.in { bottom: 20px; transform: translateX(-50%) scale(.6); }
+  .timer { height: 8px; background: #455a64; border-radius: 4px; overflow: hidden; margin: 8px 0; }
+  .timer i { display: block; height: 100%; width: 100%; background: #ffb300; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cb { border: none; border-radius: 16px; padding: 14px 4px; font-size: 1.15rem; font-weight: bold; color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,.35); cursor: pointer; touch-action: manipulation; }
+  .cb:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+  .cb.in { background: #43a047; } .cb.no { background: #e53935; }
+  .cb.go { grid-column: 1 / 3; background: #1e88e5; font-size: 1.3rem; }
+  .cb:disabled { background: #888; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.85); border-radius: 24px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 14px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="stage-wrap">
+    <div class="hud">
+      <span>🏢 <span id="fl">2</span>かい / 45</span>
+      <span>👥 <span id="cnt">0</span> / 15</span>
+      <span id="hearts">❤️❤️❤️</span>
+    </div>
+    <div class="msg" id="msg">&nbsp;</div>
+    <div class="shaft" id="shaft">
+      <div class="floorSign" id="sign">2F</div>
+      <div class="inside" id="inside"></div>
+      <div class="visitor" id="vis"></div>
+      <div class="door l"></div><div class="door r"></div>
+    </div>
+    <div class="timer"><i id="tm"></i></div>
+    <div class="btns">
+      <button class="cb in" id="bIn">🚪 いれる</button>
+      <button class="cb no" id="bNo">🚫 しめる</button>
+      <button class="cb go" id="bGo" disabled>⬇️ 1かいへ もどる</button>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>🛗 エレベーター</h2>
+      <p>
+        ひとが のりに くるよ。🧑👩👵🧒 は <b>いれる</b>！<br>
+        👹🧟👻👽 の <b>モンスター</b> は ぜったい <b>しめる</b>！<br>
+        モンスターを いれちゃうと ❤️が へるよ。3つで おしまい。<br>
+        15にん あつめたら「1かいへ もどる」で つぎの かいへ！<br>
+        45かいまで めざそう！ のろのろ してると ひとは かえっちゃうし、モンスターは かってに はいってくるよ！
+      </p>
+      <button class="big-btn" id="startBtn">▶ スタート</button>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <h2 id="endTitle"></h2>
+      <p id="endText"></p>
+      <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+    </div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=9"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+    const PEOPLE = ['🧑', '👩', '👵', '👴', '🧒', '👧', '👦', '👮', '👩‍🍳', '🧑‍🚀'], MONS = ['👹', '🧟', '👻', '👽', '👺', '🦖', '🧛'];
+    const NEED = 15, TOP = 45;
+    let floor, cnt, hearts, vis, loop = null, last = 0, gap = 0, playing = false, cleared = 0, ready = false;
+
+    function setMsg(t, bad) { $('msg').textContent = t; $('msg').className = 'msg' + (bad ? ' bad' : ''); }
+    function drawHud() { $('fl').textContent = floor; $('cnt').textContent = cnt; $('hearts').textContent = '❤️'.repeat(hearts) + '🖤'.repeat(3 - hearts); $('sign').textContent = floor + 'F'; }
+    function waitSec() { return Math.max(1.4, 4 - floor * 0.06); }
+    function monsterP() { return Math.min(0.5, 0.2 + floor * 0.007); }
+
+    function newVisitor() {
+      const mon = Math.random() < monsterP();
+      const e = mon ? MONS[Math.floor(Math.random() * MONS.length)] : PEOPLE[Math.floor(Math.random() * PEOPLE.length)];
+      vis = { mon, e, t: waitSec(), max: waitSec() };
+      $('vis').textContent = e; $('vis').className = 'visitor';
+      $('shaft').classList.add('open'); setMsg(mon ? '⚠️ …なんか へんな ひとが きた！' : 'ひとが きたよ');
+    }
+    function endVisit(inside) {
+      $('shaft').classList.remove('open');
+      if (inside) { $('vis').classList.add('in'); }
+      setTimeout(() => { $('vis').textContent = ''; $('vis').className = 'visitor'; }, 250);
+      vis = null; gap = 0.5;
+    }
+    function letIn(auto) {
+      if (!vis || !playing) return;
+      if (vis.mon) {
+        hearts--; GameAudio.playFailBuzz(); setMsg(auto ? '😱 モンスターが かってに はいってきた！' : '😱 モンスターを いれちゃった！', true);
+        $('inside').textContent = $('inside').textContent; drawHud(); endVisit(true);
+        if (hearts <= 0) setTimeout(over, 600);
+        return;
+      }
+      cnt++; $('inside').textContent += vis.e; GameAudio.playClickTick(); setMsg('✅ どうぞ〜！'); drawHud(); endVisit(true);
+      if (cnt >= NEED) { ready = true; $('bGo').disabled = false; setMsg('🎉 15にん そろった！「1かいへ もどる」を おそう！'); GameAudio.playClearFanfare(); }
+    }
+    function shut() {
+      if (!vis || !playing) return;
+      GameAudio.playClickTick();
+      setMsg(vis.mon ? '👍 ナイス！ モンスターを しめだした！' : '😢 ひとを しめだしちゃった…');
+      endVisit(false);
+    }
+    function tick() {
+      const now = Date.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+      if (!playing) return;
+      if (vis) {
+        vis.t -= dt; $('tm').style.width = Math.max(0, vis.t / vis.max * 100) + '%';
+        if (vis.t <= 0) { if (vis.mon) letIn(true); else { setMsg('🚶 ひとは かえっちゃった…'); endVisit(false); } }
+      } else if (!ready) {
+        gap -= dt; $('tm').style.width = '0%'; if (gap <= 0) newVisitor();
+      }
+    }
+    function goDown() {
+      if (!ready || !playing) return;
+      ready = false; $('bGo').disabled = true; cleared = floor - 1;
+      GameAudio.playClearFanfare();
+      if (floor >= TOP) { win(); return; }
+      setMsg(`⬇️ 1かいに ついた！ つぎは ${floor + 1}かいへ！`);
+      floor++; cnt = 0; $('inside').textContent = ''; drawHud(); gap = 1.2;
+    }
+    function over() { finish(false); }
+    function win() { cleared = TOP - 1; finish(true); }
+    function finish(ok) {
+      playing = false; clearInterval(loop); GameAudio.stopBGM();
+      const sc = ok ? TOP - 1 : Math.max(0, floor - 2);
+      $('endTitle').textContent = ok ? '🏆 45かい ぜんぶ クリア！！' : '😱 モンスターに やられた…';
+      $('endText').textContent = ok ? 'すごい！ ぜんぶの かいを はこんだよ！' : `${floor}かいで おしまい。 ${sc}かい クリアしたよ！`;
+      $('endOverlay').classList.remove('hide');
+      if (sc > 0) Leaderboard.showRankFlow({ gameId: 'elevator-monster', score: sc, higherIsBetter: true, unit: 'かい', title: '🛗 エレベーター ランキング' });
+    }
+    function start() {
+      floor = 2; cnt = 0; hearts = 3; vis = null; ready = false; gap = 1; cleared = 0;
+      $('inside').textContent = ''; $('vis').textContent = ''; $('bGo').disabled = true; setMsg('じゅんびは いい？'); drawHud();
+      $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
+      playing = true; last = Date.now(); GameAudio.playBGM(); clearInterval(loop); loop = setInterval(tick, 50);
+    }
+    $('bIn').addEventListener('click', () => letIn(false));
+    $('bNo').addEventListener('click', shut);
+    $('bGo').addEventListener('click', goDown);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a') letIn(false);
+      if (e.key === 'ArrowRight' || e.key === 'd') shut();
+      if (e.key === 'Enter' || e.key === ' ') goDown();
+    });
+    $('startBtn').addEventListener('click', start);
+    $('retryBtn').addEventListener('click', start);
+    floor = 2; cnt = 0; hearts = 3; drawHud();
+  </script>
+</body>
+</html>

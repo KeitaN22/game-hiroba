@@ -710,4 +710,12 @@ const GAMES = [
     path: 'games/space-dodge/index.html',
     desc: 'ロケットで うちゅうを すすもう！いんせきを よけて、スターを あつめよう。',
   },
+  {
+    id: 'elevator-monster',
+    title: 'そうすけの エレベーター',
+    emoji: '🛗',
+    color: '#607d8b',
+    path: 'games/elevator-monster/index.html',
+    desc: 'ひとだけ エレベーターに いれよう！モンスターが きたら ドアを しめて、45かいを めざそう。',
+  },
 ];
