@@ -8,23 +8,27 @@
 <link rel="stylesheet" href="../../style.css">
 <style>
   body { background: linear-gradient(180deg, #485563 0%, #29323c 100%); background-attachment: fixed; }
-  .stage-wrap { position: relative; width: 100%; max-width: 420px; }
+  .stage-wrap { position: relative; width: 100%; max-width: 440px; }
   .hud { display: flex; justify-content: center; gap: 12px; font-size: 1rem; font-weight: bold; color: #111; background: rgba(255,255,255,0.93); border-radius: 16px; padding: 8px 12px; margin-bottom: 8px; flex-wrap: wrap; }
   .msg { text-align: center; min-height: 28px; font-weight: bold; font-size: 1.1rem; color: #ffe9a8; margin-bottom: 6px; }
   .msg.bad { color: #ff8a80; }
-  .shaft { position: relative; height: 230px; background: linear-gradient(180deg, #cfd8dc, #b0bec5); border: 6px solid #546e7a; border-radius: 16px; overflow: hidden; }
-  .floorSign { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); background: #111; color: #ff5252; font-weight: bold; font-size: 1.3rem; padding: 2px 14px; border-radius: 8px; font-family: monospace; z-index: 4; }
-  .place { position: absolute; top: 8px; left: 8px; background: rgba(255,255,255,.85); color: #111; font-weight: bold; font-size: .75rem; padding: 2px 8px; border-radius: 8px; z-index: 4; }
-  .deco { position: absolute; top: 4px; right: 6px; font-size: 1.1rem; z-index: 0; letter-spacing: 6px; max-width: 30%; overflow: hidden; white-space: nowrap; }
-  .inside { position: absolute; left: 20%; right: 20%; top: 42px; bottom: 0; background: #eceff1; border: 4px solid #78909c; border-bottom: none; display: flex; align-items: flex-end; justify-content: center; flex-wrap: wrap; padding: 4px; font-size: 1.1rem; overflow: hidden; z-index: 1; }
-  .door { position: absolute; top: 42px; bottom: 0; width: 30%; background: repeating-linear-gradient(90deg, #90a4ae 0 6px, #78909c 6px 12px); z-index: 3; transition: transform .25s; }
-  .door.l { left: 20%; } .door.r { right: 20%; }
+  .shaft { position: relative; width: 100%; aspect-ratio: 400 / 230; background: #333; border: 6px solid #37474f; border-radius: 14px; overflow: hidden; box-sizing: border-box; }
+  .scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .floorSign { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); background: #111; color: #ff5252; font-weight: bold; font-size: 1.1rem; padding: 1px 12px; border-radius: 8px; font-family: monospace; z-index: 6; }
+  .place { position: absolute; top: 6px; left: 6px; background: rgba(255,255,255,.88); color: #111; font-weight: bold; font-size: .72rem; padding: 2px 8px; border-radius: 8px; z-index: 6; }
+  .door { position: absolute; top: 0; bottom: 0; width: 50%; z-index: 5; transition: transform .3s; background: linear-gradient(90deg, #b0bec5, #eceff1 50%, #b0bec5); border: 3px solid #78909c; box-sizing: border-box; }
+  .door.l { left: 0; border-right-width: 2px; } .door.r { right: 0; border-left-width: 2px; }
   .open .door.l { transform: translateX(-100%); } .open .door.r { transform: translateX(100%); }
-  .visitor { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); font-size: 4.5rem; z-index: 5; line-height: 1; transition: bottom .3s; }
-  .visitor.small { font-size: 3.2rem; white-space: nowrap; }
-  .visitor.in { bottom: 20px; transform: translateX(-50%) scale(.6); }
+  .visitors { position: absolute; left: 0; right: 0; bottom: 4%; height: 80%; display: flex; justify-content: center; align-items: flex-end; gap: 4px; z-index: 3; transform-origin: 50% 100%; transform: translateY(-38%) scale(.22); opacity: .9; }
+  .visitors.walk { transition: transform 1.5s cubic-bezier(.3,.6,.4,1), opacity .3s; transform: translateY(0) scale(1); opacity: 1; }
+  .visitors.gone { transition: opacity .3s; opacity: 0; }
+  .vp { display: flex; align-items: flex-end; justify-content: center; height: 100%; }
+  .vp svg { height: 92%; width: auto; filter: drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
+  .vp .em { font-size: 4.2rem; line-height: 1; filter: drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
+  .vp .big { font-size: 5.6rem; }
+  .riders { min-height: 34px; margin: 8px 0 0; background: rgba(255,255,255,.12); border-radius: 12px; padding: 4px 8px; font-size: 1.3rem; text-align: center; color: #fff; letter-spacing: 1px; }
   .timer { height: 8px; background: #455a64; border-radius: 4px; overflow: hidden; margin: 8px 0; }
-  .timer i { display: block; height: 100%; width: 100%; background: #ffb300; }
+  .timer i { display: block; height: 100%; width: 0; background: #ffb300; }
   .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .cb { border: none; border-radius: 16px; padding: 14px 4px; font-size: 1.15rem; font-weight: bold; color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,.35); cursor: pointer; touch-action: manipulation; }
   .cb:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
@@ -49,13 +53,13 @@
     </div>
     <div class="msg" id="msg">&nbsp;</div>
     <div class="shaft" id="shaft">
+      <div id="sceneBox"></div>
       <div class="floorSign" id="sign">2F</div>
       <div class="place" id="place"></div>
-      <div class="deco" id="deco"></div>
-      <div class="inside" id="inside"></div>
-      <div class="visitor" id="vis"></div>
+      <div class="visitors" id="vis"></div>
       <div class="door l"></div><div class="door r"></div>
     </div>
+    <div class="riders" id="inside">&nbsp;</div>
     <div class="timer"><i id="tm"></i></div>
     <div class="btns">
       <button class="cb in" id="bIn">🚪 いれる</button>
@@ -66,9 +70,9 @@
     <div class="overlay" id="startOverlay">
       <h2>🛗 エレベーター</h2>
       <p>
-        ドアの まえに 1〜3にんが やってくるよ。<br>
+        ろうかの おくから、1〜3にんが あるいてくるよ。<br>
         だれが <b>モンスター</b> か、よく みて！<br>
-        ぜんいん ひとなら <b>いれる</b>、モンスターが まざってたら <b>しめる</b>！<br>
+        ぜんいん ひとなら <b>いれる</b>、🦍ゴリラや ゾンビが いたら <b>しめる</b>！<br>
         モンスターを いれちゃうと ❤️が へるよ。3つで おしまい。<br>
         15にん あつめたら「1かいへ もどる」で つぎの かいへ！<br>
         45かいまで めざそう！ のろのろ してると ひとは かえっちゃうし、モンスターは かってに はいってくるよ！
@@ -87,56 +91,204 @@
   <script>
     const $ = (id) => document.getElementById(id);
     $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
-    const PEOPLE = ['🧑', '👩', '👵', '👴', '🧒', '👧', '👦', '👮', '👩‍🍳', '🧑‍🚀', '🧑‍🏫', '👨‍🔧'], MONS = ['👹', '🧟', '👻', '👽', '👺', '🦖', '🧛', '🤡', '🦹'];
-    // へやの しゅるい（かいに よって かわるよ）
-    const THEMES = [
-      { n: '🏨 ホテルの ろうか', bg: 'linear-gradient(180deg,#d7b98e,#a67c52)', deco: '🛎️🚪🖼️🚪🛎️' },
-      { n: '🏫 がっこうの ろうか', bg: 'linear-gradient(180deg,#e8f5e9,#a5d6a7)', deco: '📚🚪🎒🚪🔔' },
-      { n: '🏥 びょういん', bg: 'linear-gradient(180deg,#e3f2fd,#90caf9)', deco: '💉🚪🩺🚪💊' },
-      { n: '🏬 デパート', bg: 'linear-gradient(180deg,#fce4ec,#f48fb1)', deco: '👗🛍️🧸🛍️👟' },
-      { n: '🏚️ おばけやしき', bg: 'linear-gradient(180deg,#4a3b5c,#241a30)', deco: '🕸️🕯️🪦🕯️🕸️' },
-      { n: '🚀 うちゅうステーション', bg: 'linear-gradient(180deg,#37474f,#102027)', deco: '🛰️⭐🪐⭐🌙' },
-    ];
-    const theme = () => THEMES[Math.floor((floor - 2) / 4) % THEMES.length];
+    const rnd = (a) => a[Math.floor(Math.random() * a.length)];
     const NEED = 15, TOP = 45;
-    let floor, cnt, hearts, vis, loop = null, last = 0, gap = 0, playing = false, cleared = 0, ready = false;
 
+    // ---------- にんげんを SVG で かく ----------
+    const SKIN = ['#f5cfa0', '#e8b88a', '#c68e5f', '#8d5a3b', '#fbe0c4'];
+    const HAIR = ['#2b1d12', '#5b3a1e', '#a0642a', '#d9b45a', '#222', '#c0c0c0', '#8e2b2b'];
+    const SHIRT = ['#e53935', '#1e88e5', '#43a047', '#fb8c00', '#8e24aa', '#00acc1', '#fdd835', '#ec407a', '#546e5f'];
+    const PANTS = ['#37474f', '#1a237e', '#4e342e', '#212121', '#5d4037', '#3949ab'];
+    function human() {
+      const kind = rnd(['man', 'woman', 'kid', 'elder', 'man', 'woman']);
+      const skin = rnd(SKIN), hair = kind === 'elder' ? '#d0d0d0' : rnd(HAIR), shirt = rnd(SHIRT), pants = rnd(PANTS);
+      const scale = kind === 'kid' ? 0.72 : kind === 'elder' ? 0.95 : 1;
+      let hairSvg = `<path d="M11 11a9 9 0 0 1 18 0v2H11z" fill="${hair}"/>`;
+      if (kind === 'woman') hairSvg = `<path d="M10 12a10 10 0 0 1 20 0v14h-4V13H14v13h-4z" fill="${hair}"/>`;
+      if (kind === 'elder') hairSvg = `<path d="M11 10a9 8 0 0 1 18 0v1H11z" fill="${hair}"/>`;
+      const legs = kind === 'woman'
+        ? `<path d="M11 47h18l3 11H8z" fill="${shirt === '#e53935' ? '#6a1b9a' : pants}"/><rect x="13" y="58" width="5" height="14" fill="${skin}"/><rect x="22" y="58" width="5" height="14" fill="${skin}"/>`
+        : `<rect x="13" y="47" width="6" height="25" fill="${pants}"/><rect x="21" y="47" width="6" height="25" fill="${pants}"/>`;
+      const glasses = Math.random() < 0.3 ? `<circle cx="16.5" cy="13" r="2.6" fill="none" stroke="#111" stroke-width="1"/><circle cx="23.5" cy="13" r="2.6" fill="none" stroke="#111" stroke-width="1"/>` : '';
+      const svg = `<svg viewBox="0 0 40 76" xmlns="http://www.w3.org/2000/svg" style="transform:scale(${scale});transform-origin:50% 100%">
+        <rect x="6" y="24" width="5" height="22" rx="2.5" fill="${shirt}"/><rect x="29" y="24" width="5" height="22" rx="2.5" fill="${shirt}"/>
+        <circle cx="8.5" cy="47" r="2.6" fill="${skin}"/><circle cx="31.5" cy="47" r="2.6" fill="${skin}"/>
+        ${legs}
+        <rect x="12" y="72" width="7" height="3" rx="1.5" fill="#222"/><rect x="21" y="72" width="7" height="3" rx="1.5" fill="#222"/>
+        <rect x="11" y="22" width="18" height="26" rx="4" fill="${shirt}"/>
+        <rect x="17" y="18" width="6" height="5" fill="${skin}"/>
+        <circle cx="20" cy="12" r="9" fill="${skin}"/>${hairSvg}
+        <circle cx="16.5" cy="13" r="1.1" fill="#222"/><circle cx="23.5" cy="13" r="1.1" fill="#222"/>
+        <path d="M17.5 17q2.5 2 5 0" stroke="#7a2a2a" stroke-width="1.1" fill="none"/>${glasses}
+      </svg>`;
+      return { mon: false, html: `<div class="vp">${svg}</div>`, icon: kind === 'woman' ? '👩' : kind === 'kid' ? '🧒' : kind === 'elder' ? '👴' : '🧑' };
+    }
+    function zombieSvg() {
+      const shirt = rnd(SHIRT);
+      return `<div class="vp"><svg viewBox="0 0 40 76" xmlns="http://www.w3.org/2000/svg">
+        <rect x="4" y="26" width="16" height="5" rx="2.5" fill="#7cb342"/><rect x="20" y="26" width="16" height="5" rx="2.5" fill="#7cb342"/>
+        <rect x="13" y="47" width="6" height="25" fill="#37474f"/><rect x="21" y="47" width="6" height="25" fill="#37474f"/>
+        <rect x="12" y="72" width="7" height="3" rx="1.5" fill="#222"/><rect x="21" y="72" width="7" height="3" rx="1.5" fill="#222"/>
+        <path d="M11 22h18l1 26h-3l-2-4-3 4-3-4-3 4-3-4-2 4h-2z" fill="${shirt}"/>
+        <rect x="17" y="18" width="6" height="5" fill="#7cb342"/>
+        <circle cx="20" cy="12" r="9" fill="#8bc34a"/><path d="M11 9q4-5 9-2 5-3 9 2z" fill="#3e2723"/>
+        <circle cx="16.5" cy="12" r="2" fill="#fff"/><circle cx="23.5" cy="12" r="2" fill="#fff"/><circle cx="16.8" cy="12.4" r="0.9" fill="#c62828"/><circle cx="23.2" cy="12.4" r="0.9" fill="#c62828"/>
+        <path d="M15.5 18l2-1.5 2 1.5 2-1.5 2 1.5" stroke="#4e342e" stroke-width="1.1" fill="none"/>
+      </svg></div>`;
+    }
+    const MON_MAKERS = [
+      () => ({ mon: true, html: `<div class="vp"><span class="em big">🦍</span></div>`, icon: '🦍' }),
+      () => ({ mon: true, html: zombieSvg(), icon: '🧟' }),
+      () => ({ mon: true, html: `<div class="vp"><span class="em">👹</span></div>`, icon: '👹' }),
+      () => ({ mon: true, html: `<div class="vp"><span class="em">🧛</span></div>`, icon: '🧛' }),
+      () => ({ mon: true, html: `<div class="vp"><span class="em">🤡</span></div>`, icon: '🤡' }),
+      () => ({ mon: true, html: `<div class="vp"><span class="em big">🐻</span></div>`, icon: '🐻' }),
+      () => ({ mon: true, html: `<div class="vp"><span class="em">👻</span></div>`, icon: '👻' }),
+      () => ({ mon: true, html: `<div class="vp"><span class="em big">🦖</span></div>`, icon: '🦖' }),
+    ];
+
+    // ---------- ろうかの えを かく（おくに むかって ほそくなる） ----------
+    const WH = { ex: 150, ty: 70, by: 90 }; // よこ・うえ・した の ちぢみぐあい
+    function P(side, t, f) { // t: 0=てまえ 1=おく / f: 0=うえ 1=した
+      const x = side === 'L' ? WH.ex * t : 400 - WH.ex * t;
+      const top = WH.ty * t, bot = 230 - WH.by * t;
+      return [x, top + f * (bot - top)];
+    }
+    function wallItem(side, t0, t1, f1, f2, fill, extra) {
+      const a = P(side, t0, f1), b = P(side, t1, f1), c = P(side, t1, f2), d = P(side, t0, f2);
+      return `<polygon points="${a} ${b} ${c} ${d}" fill="${fill}" ${extra || ''}/>`;
+    }
+    const SCENES = [
+      { // ホテル
+        ceil: '#f3e5c8', wl: '#d8b88a', wr: '#c9a373', floor: '#8e1b2b', back: '#e7d3a8',
+        deco(s) {
+          let o = '';
+          for (let i = 0; i < 4; i++) {
+            const t0 = 0.08 + i * 0.22, t1 = t0 + 0.12;
+            for (const side of ['L', 'R']) {
+              if ((i + (side === 'L' ? 0 : 1)) % 2 === 0) { o += wallItem(side, t0, t1, 0.18, 1, '#5d3a24', 'stroke="#c9a227" stroke-width="1"'); o += wallItem(side, t0 + 0.035, t0 + 0.05, 0.5, 0.56, '#ffd54f'); }
+              else { o += wallItem(side, t0, t1, 0.25, 0.55, '#7e57c2', 'stroke="#c9a227" stroke-width="2"'); o += wallItem(side, t0 + 0.02, t1 - 0.02, 0.3, 0.5, '#80cbc4'); }
+            }
+            const lt = t0 + 0.2; for (const side of ['L', 'R']) { const [x, y] = P(side, lt, 0.14); o += `<circle cx="${x}" cy="${y}" r="${6 - lt * 4}" fill="#ffe082"/>`; }
+          }
+          o += `<polygon points="100,230 150,140 250,140 300,230" fill="#b71c1c" opacity=".7"/><polygon points="120,230 160,140 240,140 280,230" fill="none" stroke="#ffd54f" stroke-width="2"/>`;
+          o += `<rect x="178" y="82" width="44" height="30" fill="#8d6e63"/><rect x="181" y="85" width="38" height="24" fill="#90caf9"/><text x="200" y="130" text-anchor="middle" font-size="9" fill="#5d4037">HOTEL</text>`;
+          return o;
+        },
+      },
+      { // がっこう
+        ceil: '#f5f5f5', wl: '#cfe8cf', wr: '#cfe8cf', floor: '#d7ccc8', back: '#e8f5e9',
+        deco() {
+          let o = '';
+          for (let i = 0; i < 5; i++) { const t0 = 0.05 + i * 0.18, t1 = t0 + 0.15; o += wallItem('L', t0, t1, 0.3, 1, i % 2 ? '#1e88e5' : '#1565c0', 'stroke="#0d47a1" stroke-width="1"'); o += wallItem('L', t0 + 0.03, t0 + 0.05, 0.5, 0.62, '#bbdefb'); }
+          for (let i = 0; i < 4; i++) { const t0 = 0.1 + i * 0.22, t1 = t0 + 0.14; o += wallItem('R', t0, t1, 0.2, 0.62, '#81d4fa', 'stroke="#fff" stroke-width="2"'); o += wallItem('R', t0 + 0.07, t0 + 0.075, 0.2, 0.62, '#fff'); }
+          o += `<circle cx="200" cy="90" r="11" fill="#fff" stroke="#555" stroke-width="2"/><path d="M200 90V82M200 90l6 3" stroke="#222" stroke-width="1.5"/>`;
+          o += `<rect x="160" y="120" width="30" height="20" fill="#2e7d32"/><rect x="215" y="100" width="22" height="40" fill="#8d6e63"/>`;
+          for (let i = 0; i < 6; i++) o += `<line x1="${200 - 14 + i * 5.6}" y1="140" x2="${150 - 70 + i * 28}" y2="230" stroke="#b0a49f" stroke-width="1"/>`;
+          return o;
+        },
+      },
+      { // びょういん
+        ceil: '#ffffff', wl: '#e3f2fd', wr: '#e3f2fd', floor: '#cfe8ef', back: '#ffffff',
+        deco() {
+          let o = '';
+          for (let i = 0; i < 4; i++) { const t0 = 0.08 + i * 0.22, t1 = t0 + 0.13; for (const side of ['L', 'R']) { o += wallItem(side, t0, t1, 0.2, 1, '#90caf9', 'stroke="#42a5f5" stroke-width="1"'); o += wallItem(side, t0 + 0.03, t1 - 0.03, 0.3, 0.5, '#e1f5fe'); } }
+          o += wallItem('L', 0.0, 1, 0.55, 0.6, '#4fc3f7'); o += wallItem('R', 0.0, 1, 0.55, 0.6, '#4fc3f7');
+          o += `<rect x="188" y="84" width="24" height="24" fill="#fff" stroke="#e53935" stroke-width="2"/><path d="M200 88v16M192 96h16" stroke="#e53935" stroke-width="5"/>`;
+          o += `<rect x="160" y="112" width="26" height="14" rx="3" fill="#cfd8dc"/><rect x="216" y="112" width="26" height="14" rx="3" fill="#cfd8dc"/>`;
+          return o;
+        },
+      },
+      { // デパート
+        ceil: '#fff3e0', wl: '#f8bbd0', wr: '#ffe0b2', floor: '#efe3d0', back: '#fce4ec',
+        deco() {
+          let o = '';
+          const colors = ['#ef5350', '#42a5f5', '#66bb6a', '#ffca28', '#ab47bc'];
+          for (let i = 0; i < 4; i++) { const t0 = 0.06 + i * 0.22, t1 = t0 + 0.16; for (const side of ['L', 'R']) { o += wallItem(side, t0, t1, 0.2, 0.8, '#fff', 'stroke="#8d6e63" stroke-width="2"'); o += wallItem(side, t0 + 0.015, t1 - 0.015, 0.25, 0.75, colors[(i + (side === 'L' ? 0 : 2)) % 5]); o += wallItem(side, t0, t1, 0.08, 0.18, '#ff7043'); } }
+          o += `<rect x="170" y="84" width="60" height="40" fill="#fff" stroke="#8d6e63" stroke-width="2"/><text x="200" y="110" text-anchor="middle" font-size="14" fill="#e91e63">SALE</text>`;
+          o += `<polygon points="60,230 150,140 250,140 340,230" fill="#fff" opacity=".35"/>`;
+          return o;
+        },
+      },
+      { // おばけやしき
+        ceil: '#1b1226', wl: '#3b2a4d', wr: '#2e2140', floor: '#2a1f22', back: '#150d1c',
+        deco() {
+          let o = '';
+          for (let i = 0; i < 3; i++) { const t0 = 0.1 + i * 0.28, t1 = t0 + 0.14; for (const side of ['L', 'R']) { o += wallItem(side, t0, t1, 0.18, 1, '#4e342e', 'stroke="#222" stroke-width="2"'); o += wallItem(side, t0 + 0.03, t1 - 0.03, 0.3, 0.45, '#111'); } }
+          for (let i = 0; i < 4; i++) { const t = 0.12 + i * 0.22; for (const side of ['L', 'R']) { const [x, y] = P(side, t + 0.12, 0.3); o += `<circle cx="${x}" cy="${y}" r="${12 - t * 7}" fill="#ffb300" opacity=".25"/><circle cx="${x}" cy="${y}" r="${4 - t * 2}" fill="#ffd54f"/>`; } }
+          o += `<path d="M0 0l40 0-20 50zM400 0l-40 0 20 50z" fill="#fff" opacity=".45"/><path d="M0 0L60 6M0 0L40 30M400 0L340 6M400 0L360 30" stroke="#fff" stroke-width="1" opacity=".6"/>`;
+          o += `<circle cx="330" cy="40" r="14" fill="#fff9c4" opacity=".9"/><path d="M198 100q6-14 14 0v14h-28v-14q6-14 14 0z" fill="#ffffff" opacity=".12"/>`;
+          return o;
+        },
+      },
+      { // うちゅう
+        ceil: '#263238', wl: '#546e7a', wr: '#455a64', floor: '#1c262b', back: '#102027',
+        deco() {
+          let o = '';
+          for (let i = 0; i < 4; i++) { const t0 = 0.07 + i * 0.23, t1 = t0 + 0.14; for (const side of ['L', 'R']) { o += wallItem(side, t0, t1, 0.25, 0.7, '#0d1b2a', 'stroke="#90a4ae" stroke-width="3"'); const [x, y] = P(side, t0 + 0.07, 0.45); o += `<circle cx="${x - 3 + i}" cy="${y - 2}" r="1.5" fill="#fff"/><circle cx="${x + 4}" cy="${y + 3}" r="1" fill="#ffe082"/>`; } }
+          o += wallItem('L', 0, 1, 0.84, 0.88, '#00e5ff'); o += wallItem('R', 0, 1, 0.84, 0.88, '#00e5ff');
+          o += `<polygon points="100,230 150,140 250,140 300,230" fill="#00e5ff" opacity=".12"/>`;
+          o += `<circle cx="200" cy="105" r="26" fill="#0d1b2a" stroke="#90a4ae" stroke-width="4"/><circle cx="192" cy="100" r="2" fill="#fff"/><circle cx="208" cy="110" r="1.5" fill="#fff"/><circle cx="212" cy="98" r="9" fill="#ff7043" opacity=".85"/>`;
+          return o;
+        },
+      },
+    ];
+    // へやの なまえ（4かいごと）
+    const THEMES = [
+      { n: '🏨 ホテルの ろうか', s: 0 }, { n: '🏫 がっこうの ろうか', s: 1 }, { n: '🏥 びょういん', s: 2 },
+      { n: '🏬 デパート', s: 3 }, { n: '🏚️ おばけやしき', s: 4 }, { n: '🚀 うちゅうステーション', s: 5 },
+    ];
+    function sceneSvg(i) {
+      const s = SCENES[i];
+      return `<svg class="scene" viewBox="0 0 400 230" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="0,0 400,0 250,70 150,70" fill="${s.ceil}"/>
+        <polygon points="0,0 150,70 150,140 0,230" fill="${s.wl}"/>
+        <polygon points="400,0 250,70 250,140 400,230" fill="${s.wr}"/>
+        <polygon points="0,230 150,140 250,140 400,230" fill="${s.floor}"/>
+        <rect x="150" y="70" width="100" height="70" fill="${s.back}"/>
+        ${s.deco()}
+      </svg>`;
+    }
+    const themeIdx = () => Math.floor((floor - 2) / 4) % THEMES.length;
+
+    let floor, cnt, hearts, vis, loop = null, last = 0, gap = 0, playing = false, ready = false, shownScene = -1;
     function setMsg(t, bad) { $('msg').textContent = t; $('msg').className = 'msg' + (bad ? ' bad' : ''); }
     function drawHud() {
       $('fl').textContent = floor; $('cnt').textContent = cnt; $('hearts').textContent = '❤️'.repeat(hearts) + '🖤'.repeat(3 - hearts); $('sign').textContent = floor + 'F';
-      const th = theme(); $('shaft').style.background = th.bg; $('place').textContent = th.n; $('deco').textContent = th.deco;
+      const ti = themeIdx(); $('place').textContent = THEMES[ti].n;
+      const si = ti;
+      if (shownScene !== si) { shownScene = si; $('sceneBox').innerHTML = sceneSvg(si); }
     }
     function waitSec() { return Math.max(1.4, 4 - floor * 0.06); }
     function monsterP() { return Math.min(0.5, 0.2 + floor * 0.007); }
 
     function newVisitor() {
-      // 1〜3にん（たかい かいは 4にんも）。だれが モンスターかは じぶんで みやぶろう！
       const n = 1 + Math.floor(Math.random() * (floor > 20 ? 4 : 3));
       const list = [];
-      for (let i = 0; i < n; i++) {
-        const mon = Math.random() < monsterP();
-        list.push({ mon, e: mon ? MONS[Math.floor(Math.random() * MONS.length)] : PEOPLE[Math.floor(Math.random() * PEOPLE.length)] });
-      }
+      for (let i = 0; i < n; i++) list.push(Math.random() < monsterP() ? rnd(MON_MAKERS)() : human());
       const w = waitSec() + (n - 1) * 0.6;
-      vis = { list, mon: list.some(x => x.mon), t: w, max: w };
-      $('vis').textContent = list.map(x => x.e).join(''); $('vis').className = 'visitor' + (n > 2 ? ' small' : '');
+      vis = { list, mon: list.some(x => x.mon), arrive: 1.5, t: w, max: w };
+      const v = $('vis'); v.className = 'visitors'; v.innerHTML = list.map(x => x.html).join('');
       $('shaft').classList.add('open'); setMsg('…');
+      void v.offsetWidth; v.classList.add('walk');
     }
     function endVisit(inside) {
       $('shaft').classList.remove('open');
-      if (inside) { $('vis').classList.add('in'); }
-      setTimeout(() => { $('vis').textContent = ''; $('vis').className = 'visitor'; }, 250);
-      vis = null; gap = 0.5;
+      $('vis').classList.add('gone');
+      setTimeout(() => { $('vis').innerHTML = ''; $('vis').className = 'visitors'; }, 350);
+      vis = null; gap = 0.8;
     }
     function letIn(auto) {
       if (!vis || !playing) return;
+      const list = vis.list;
+      $('inside').textContent = ($('inside').textContent.trim() + list.map(x => x.icon).join('')).slice(-28);
       if (vis.mon) {
         hearts--; GameAudio.playFailBuzz(); setMsg(auto ? '😱 モンスターが かってに はいってきた！' : '😱 モンスターが まぎれてた！', true);
         drawHud(); endVisit(true);
         if (hearts <= 0) setTimeout(over, 600);
         return;
       }
-      cnt += vis.list.length; $('inside').textContent += vis.list.map(x => x.e).join(''); GameAudio.playClickTick(); setMsg('✅ どうぞ〜！'); drawHud(); endVisit(true);
+      cnt += list.length; GameAudio.playClickTick(); setMsg('✅ どうぞ〜！'); drawHud(); endVisit(true);
       if (cnt >= NEED) { ready = true; $('bGo').disabled = false; setMsg('🎉 15にん そろった！「1かいへ もどる」を おそう！'); GameAudio.playClearFanfare(); }
     }
     function shut() {
@@ -149,6 +301,7 @@
       const now = Date.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
       if (!playing) return;
       if (vis) {
+        if (vis.arrive > 0) { vis.arrive -= dt; $('tm').style.width = '100%'; return; }
         vis.t -= dt; $('tm').style.width = Math.max(0, vis.t / vis.max * 100) + '%';
         if (vis.t <= 0) { if (vis.mon) letIn(true); else { setMsg('🚶 ひとは かえっちゃった…'); endVisit(false); } }
       } else if (!ready) {
@@ -157,14 +310,14 @@
     }
     function goDown() {
       if (!ready || !playing) return;
-      ready = false; $('bGo').disabled = true; cleared = floor - 1;
+      ready = false; $('bGo').disabled = true;
       GameAudio.playClearFanfare();
       if (floor >= TOP) { win(); return; }
       setMsg(`⬇️ 1かいに ついた！ つぎは ${floor + 1}かいへ！`);
-      floor++; cnt = 0; $('inside').textContent = ''; drawHud(); gap = 1.2;
+      floor++; cnt = 0; $('inside').innerHTML = '&nbsp;'; drawHud(); gap = 1.4;
     }
     function over() { finish(false); }
-    function win() { cleared = TOP - 1; finish(true); }
+    function win() { finish(true); }
     function finish(ok) {
       playing = false; clearInterval(loop); GameAudio.stopBGM();
       const sc = ok ? TOP - 1 : Math.max(0, floor - 2);
@@ -174,8 +327,8 @@
       if (sc > 0) Leaderboard.showRankFlow({ gameId: 'elevator-monster', score: sc, higherIsBetter: true, unit: 'かい', title: '🛗 エレベーター ランキング' });
     }
     function start() {
-      floor = 2; cnt = 0; hearts = 3; vis = null; ready = false; gap = 1; cleared = 0;
-      $('inside').textContent = ''; $('vis').textContent = ''; $('bGo').disabled = true; setMsg('じゅんびは いい？'); drawHud();
+      floor = 2; cnt = 0; hearts = 3; vis = null; ready = false; gap = 1; shownScene = -1;
+      $('inside').innerHTML = '&nbsp;'; $('vis').innerHTML = ''; $('bGo').disabled = true; setMsg('じゅんびは いい？'); drawHud();
       $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
       playing = true; last = Date.now(); GameAudio.playBGM(); clearInterval(loop); loop = setInterval(tick, 50);
     }
