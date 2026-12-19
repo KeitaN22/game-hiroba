@@ -36,7 +36,7 @@
       .prompt { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 6px 10px; background: #fff8e1; font-weight: bold; color: #5a3a00; }
   .prompt button { font-size: 1.05rem; font-weight: bold; padding: 9px 22px; border: none; border-radius: 999px; background: #FF9A56; color: #fff; box-shadow: 0 4px 0 #c96e2e; cursor: pointer; }
   .prompt button:disabled { opacity: 0.4; }
-  .dpad { display: grid; grid-template-columns: repeat(3, 64px); gap: 6px; justify-content: center; padding: 8px 0 12px; background: #2e7d32; }
+  .dpad { display: grid; grid-template-columns: repeat(4, 64px); gap: 6px; justify-content: center; padding: 8px 0 12px; background: #2e7d32; }
   .dpad button { height: 52px; font-size: 1.6rem; border: none; border-radius: 14px; background: #fff; box-shadow: 0 4px 0 #9e9e9e; cursor: pointer; touch-action: none; }
   .dpad button:active { transform: translateY(3px); box-shadow: 0 1px 0 #9e9e9e; }
 </style>
@@ -52,7 +52,7 @@
   <div class="view" id="view"><div class="world" id="world"></div></div>
   <div class="prompt" id="prompt"><span id="promptText">やじるしで あるいて、おみせに ちかづこう！</span><button id="enterBtn" disabled>はいる</button></div>
   <div class="dpad">
-    <button id="sitBtn" style="visibility:hidden;font-size:.85rem;font-weight:bold;color:#5a3a00;background:#ffe0b2">🪑 すわる</button><button data-d="up">⬆️</button><div id="dayBtn" style="display:flex;align-items:center;justify-content:center;border-radius:14px;font-size:.85rem;font-weight:bold;color:#5a3a00;background:#fff59d;box-shadow:0 4px 0 #9e9e9e">🌞 8:00</div>
+    <button id="sitBtn" style="visibility:hidden;font-size:.85rem;font-weight:bold;color:#5a3a00;background:#ffe0b2">🪑 すわる</button><button data-d="up">⬆️</button><div id="dayBtn" style="display:flex;align-items:center;justify-content:center;border-radius:14px;font-size:.85rem;font-weight:bold;color:#5a3a00;background:#fff59d;box-shadow:0 4px 0 #9e9e9e">🌞 8:00</div><button id="takeBtn" style="font-size:.7rem;font-weight:bold;color:#5a3a00;background:#ffcc80;line-height:1.2">🛍️<br>もちかえり<br><span id="takeN">0</span>こ</button>
     <button data-d="left">⬅️</button><button data-d="down">⬇️</button><button data-d="right">➡️</button>
   </div>
 
@@ -118,7 +118,26 @@
       8: { name: 'アイスやさん', emoji: '🍦', items: ['バニラアイス', 'いちごアイス', 'チョコアイス', 'ミントアイス', 'ソーダアイス', 'ぶどうアイス'] },
       9: { name: 'ピザやさん', emoji: '🍕', items: ['マルゲリータ', 'ペパロニピザ', 'チーズピザ', 'ハワイアンピザ', 'シーフードピザ'] },
     };
-    let foodOpen = false;
+    let foodOpen = false, takeout = [];
+    try { takeout = JSON.parse(localStorage.getItem('soutaTakeout') || '[]'); } catch (e) {}
+    function refreshTake() { $('takeN').textContent = takeout.length; }
+    function openTakeout() {
+      if (foodOpen) return;
+      if (!sitting) { if (window.Hero) Hero.toast('🪑 もちかえりは ベンチに すわって たべるよ！ たっては たべられないよ'); return; }
+      if (!takeout.length) { if (window.Hero) Hero.toast('🛍️ もちかえりの ものが ないよ'); return; }
+      foodOpen = true;
+      const o = document.createElement('div');
+      o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;display:flex;align-items:center;justify-content:center;padding:14px';
+      o.innerHTML = `<div style="background:#fff8e1;color:#5a3a00;border-radius:20px;padding:16px;max-width:360px;width:100%;text-align:center;max-height:90vh;overflow-y:auto"><div style="font-size:1.2rem;font-weight:bold">🪑 ベンチで たべよう</div><div id="tkMsg" style="min-height:44px;font-weight:bold;color:#111;background:#fff;border-radius:10px;padding:6px;margin:8px 0">なにを たべる？</div><div id="tkList" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center"></div><button id="tkClose" style="margin-top:12px;padding:9px 22px;border:none;border-radius:999px;background:#999;color:#fff;font-weight:bold;font-size:1rem;cursor:pointer">もどる</button></div>`;
+      document.body.appendChild(o);
+      const draw = () => { const l = o.querySelector('#tkList'); l.innerHTML = ''; if (!takeout.length) l.textContent = '（ぜんぶ たべたよ！）';
+        takeout.forEach((it, i) => { const b = document.createElement('button'); b.textContent = it; b.style.cssText = 'padding:9px 12px;border:none;border-radius:12px;background:#FF9A56;color:#fff;font-weight:bold;font-size:.95rem;cursor:pointer;box-shadow:0 3px 0 #c96e2e';
+          b.onclick = () => { takeout.splice(i, 1); localStorage.setItem('soutaTakeout', JSON.stringify(takeout)); refreshTake(); o.querySelector('#tkMsg').textContent = `${it}を ベンチで もぐもぐ… おいしい〜！ ぽかぽか して きもちいいね。`; draw(); }; l.appendChild(b); }); };
+      draw();
+      o.querySelector('#tkClose').onclick = () => { o.remove(); foodOpen = false; };
+    }
+    $('takeBtn').addEventListener('click', openTakeout);
+    refreshTake();
     function foodHere() { const i = signTiles[pos.x + ',' + pos.y]; return i !== undefined ? FOODS[i] : null; }
     function openFood(f) {
       foodOpen = true;
@@ -126,9 +145,14 @@
       o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;display:flex;align-items:center;justify-content:center;padding:14px';
       o.innerHTML = `<div style="background:#fff8e1;color:#5a3a00;border-radius:20px;padding:16px;max-width:360px;width:100%;text-align:center;max-height:90vh;overflow-y:auto"><div style="font-size:1.2rem;font-weight:bold">${f.emoji} ${f.name}</div><div style="font-size:.85rem;margin:4px 0 8px">ぜんぶ むりょうだよ！ すきな ものを どうぞ！</div><div id="foodMsg" style="min-height:44px;font-weight:bold;color:#111;background:#fff;border-radius:10px;padding:6px;margin-bottom:8px">なにを たべる？</div><div id="foodList" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center"></div><button id="foodClose" style="margin-top:12px;padding:9px 22px;border:none;border-radius:999px;background:#999;color:#fff;font-weight:bold;font-size:1rem;cursor:pointer">もどる</button></div>`;
       document.body.appendChild(o);
-      f.items.forEach(it => { const b = document.createElement('button'); b.textContent = f.emoji + ' ' + it; b.style.cssText = 'padding:9px 12px;border:none;border-radius:12px;background:#FF9A56;color:#fff;font-weight:bold;font-size:.95rem;cursor:pointer;box-shadow:0 3px 0 #c96e2e';
-        b.onclick = () => { $('foodMsg').textContent = `${f.emoji} ${it}を もぐもぐ… おいしい〜！ ごちそうさま！`; };
-        o.querySelector('#foodList').appendChild(b); });
+      const st = 'padding:8px 10px;border:none;border-radius:12px;color:#fff;font-weight:bold;font-size:.85rem;cursor:pointer;';
+      f.items.forEach(it => { const row = document.createElement('div'); row.style.cssText = 'width:100%;display:flex;gap:6px;align-items:center;justify-content:center';
+        row.innerHTML = `<span style="flex:1;text-align:left;font-weight:bold">${f.emoji} ${it}</span>`;
+        const a = document.createElement('button'); a.textContent = '🍴 ここで'; a.style.cssText = st + 'background:#FF9A56;box-shadow:0 3px 0 #c96e2e';
+        a.onclick = () => { $('foodMsg').textContent = `${f.emoji} ${it}を もぐもぐ… おいしい〜！ ごちそうさま！`; };
+        const t = document.createElement('button'); t.textContent = '🛍️ もちかえり'; t.style.cssText = st + 'background:#43a047;box-shadow:0 3px 0 #2e7d32';
+        t.onclick = () => { takeout.push(f.emoji + ' ' + it); takeout = takeout.slice(-12); localStorage.setItem('soutaTakeout', JSON.stringify(takeout)); refreshTake(); $('foodMsg').textContent = `🛍️ ${it}を もちかえりに したよ！ ベンチに すわって たべよう。`; };
+        row.appendChild(a); row.appendChild(t); o.querySelector('#foodList').appendChild(row); });
       o.querySelector('#foodClose').onclick = () => { o.remove(); foodOpen = false; };
     }
     const BENCH = '<div style="position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:62px;height:38px"><div style="position:absolute;top:0;left:0;right:0;height:5px;background:#a1887f;border-radius:2px;box-shadow:0 8px 0 #a1887f"></div><div style="position:absolute;top:16px;left:0;right:0;height:7px;background:#8d6e63;border-radius:2px;box-shadow:0 3px 0 #6d4c41"></div><div style="position:absolute;top:23px;left:4px;width:4px;height:13px;background:#37474f"></div><div style="position:absolute;top:23px;right:4px;width:4px;height:13px;background:#37474f"></div></div>';
