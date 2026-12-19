@@ -56,6 +56,7 @@
   <div class="dpad">
     <button id="sitBtn" style="visibility:hidden;font-size:.85rem;font-weight:bold;color:#5a3a00;background:#ffe0b2">🪑 すわる</button><button data-d="up">⬆️</button><div id="dayBtn" style="display:flex;align-items:center;justify-content:center;border-radius:14px;font-size:.85rem;font-weight:bold;color:#5a3a00;background:#fff59d;box-shadow:0 4px 0 #9e9e9e">🌞 8:00</div><button id="takeBtn" style="font-size:.7rem;font-weight:bold;color:#5a3a00;background:#ffcc80;line-height:1.2">🛍️<br>もちかえり<br><span id="takeN">0</span>こ</button>
     <button data-d="left">⬅️</button><button data-d="down">⬇️</button><button data-d="right">➡️</button><button id="giftBtn" style="font-size:.62rem;font-weight:bold;color:#5a3a00;background:#f8bbd0;line-height:1.2">🎁<br>ゲーセンの<br>もの</button>
+    <button id="undoBtn" style="font-size:.62rem;font-weight:bold;color:#5a3a00;background:#c5e1a5;line-height:1.2">↩️<br>つかった ものを<br>もどす</button>
   </div>
 
   <script src="games.js?v=131"></script>
@@ -135,13 +136,25 @@
       document.body.appendChild(o);
       const draw = () => { const l = o.querySelector('#tkList'); l.innerHTML = ''; if (!takeout.length) l.textContent = '（ぜんぶ たべたよ！）';
         takeout.forEach((it, i) => { const b = document.createElement('button'); b.textContent = it; b.style.cssText = 'padding:9px 12px;border:none;border-radius:12px;background:#FF9A56;color:#fff;font-weight:bold;font-size:.95rem;cursor:pointer;box-shadow:0 3px 0 #c96e2e';
-          b.onclick = () => { takeout.splice(i, 1); localStorage.setItem('soutaTakeout', JSON.stringify(takeout)); refreshTake(); o.querySelector('#tkMsg').textContent = `${it}を ベンチで もぐもぐ… おいしい〜！ ぽかぽか して きもちいいね。`; draw(); }; l.appendChild(b); }); };
+          b.onclick = () => { logUsed({ t: 'o', s: it }); takeout.splice(i, 1); localStorage.setItem('soutaTakeout', JSON.stringify(takeout)); refreshTake(); o.querySelector('#tkMsg').textContent = `${it}を ベンチで もぐもぐ… おいしい〜！ ぽかぽか して きもちいいね。`; draw(); }; l.appendChild(b); }); };
       draw();
       o.querySelector('#tkClose').onclick = () => { o.remove(); foodOpen = false; };
     }
     $('takeBtn').addEventListener('click', openTakeout);
     refreshTake();
 
+    // ---- つかった ものを もどす ----
+    let usedLog = []; try { usedLog = JSON.parse(localStorage.getItem('soutaTownUsed') || '[]'); } catch (e) {}
+    function logUsed(e) { usedLog.push(e); usedLog = usedLog.slice(-20); localStorage.setItem('soutaTownUsed', JSON.stringify(usedLog)); }
+    function undoUsed() {
+      if (foodOpen) return;
+      if (!usedLog.length) { say('↩️ もどせる ものは ないよ'); return; }
+      const e = usedLog[usedLog.length - 1];
+      if (e.t === 'm') { if (mbag.length >= 8) { say('🎒 もちものが いっぱい！ 8こまでだよ'); return; } mbag.push(e.i); localStorage.setItem('soutaTownBag', JSON.stringify(mbag)); say(`↩️ ${MALL_ITEMS[e.i].e} ${MALL_ITEMS[e.i].n}を もどしたよ！`); }
+      else { takeout.push(e.s); localStorage.setItem('soutaTownTakeout', JSON.stringify(takeout)); localStorage.setItem('soutaTakeout', JSON.stringify(takeout)); refreshTake(); say(`↩️ ${e.s}を もどしたよ！`); }
+      usedLog.pop(); localStorage.setItem('soutaTownUsed', JSON.stringify(usedLog));
+    }
+    $('undoBtn').addEventListener('click', undoUsed);
     // ---- いろんな おみせ ----
     const BS = 'padding:9px 16px;border:none;border-radius:12px;color:#fff;font-weight:bold;font-size:.95rem;cursor:pointer;background:#FF9A56;box-shadow:0 3px 0 #c96e2e;margin:3px;';
     const say = (t) => { if (window.Hero) Hero.toast(t); };
@@ -205,7 +218,7 @@
         if (!mbag.length) { o.querySelector('#m').textContent = 'もちものが ないよ。ショッピングモールで かってこよう！'; return; }
         o.querySelector('#m').textContent = 'なにを つかう？';
         mbag.forEach((i, idx) => { const it = MALL_ITEMS[i], b = document.createElement('button'); b.textContent = it.e + ' ' + it.n; b.style.cssText = BS + 'background:#ab47bc;box-shadow:0 3px 0 #6a1b9a;';
-          b.onclick = () => { o.querySelector('#m').textContent = `${it.e} ${HU[it.n] || it.use}`; if (it.eat) { mbag.splice(idx, 1); localStorage.setItem('soutaTownBag', JSON.stringify(mbag)); o.querySelector('#bu').click(); o.querySelector('#m').textContent = `${it.e} ${HU[it.n]}`; } }; hb.appendChild(b); });
+          b.onclick = () => { o.querySelector('#m').textContent = `${it.e} ${HU[it.n] || it.use}`; if (it.eat) { logUsed({ t: 'm', i }); mbag.splice(idx, 1); localStorage.setItem('soutaTownBag', JSON.stringify(mbag)); o.querySelector('#bu').click(); o.querySelector('#m').textContent = `${it.e} ${HU[it.n]}`; } }; hb.appendChild(b); });
       };
       o.querySelector('#b').onclick = () => {
         if (!isNight) { o.querySelector('#m').textContent = 'まだ あかるいよ。よるに なったら ねられるよ。'; return; }
@@ -273,7 +286,7 @@
           b.onclick = () => { if (money() < it.p || mbag.length >= 8) return; localStorage.setItem(MONEY_KEY, String(money() - it.p)); mbag.push(i); localStorage.setItem('soutaTownBag', JSON.stringify(mbag)); refreshHud(); o.querySelector('#m').textContent = `${it.e} ${it.n}を かったよ！`; draw(); }; d.appendChild(b); sh.appendChild(d); });
         const bg = o.querySelector('#bag'); bg.innerHTML = mbag.length ? '' : '（なにも ないよ）';
         mbag.forEach((i, idx) => { const it = MALL_ITEMS[i], b = document.createElement('button'); b.textContent = it.e; b.style.cssText = 'font-size:1.5rem;border:none;background:#fff;border-radius:10px;margin:2px;cursor:pointer';
-          b.onclick = () => { o.querySelector('#m').textContent = `${it.e} ${it.n}：${it.use}`; if (it.eat) { mbag.splice(idx, 1); localStorage.setItem('soutaTownBag', JSON.stringify(mbag)); draw(); } }; bg.appendChild(b); });
+          b.onclick = () => { o.querySelector('#m').textContent = `${it.e} ${it.n}：${it.use}`; if (it.eat) { logUsed({ t: 'm', i }); mbag.splice(idx, 1); localStorage.setItem('soutaTownBag', JSON.stringify(mbag)); draw(); } }; bg.appendChild(b); });
       };
       draw();
     }
