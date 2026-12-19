@@ -55,11 +55,11 @@
   <div class="prompt" id="prompt"><span id="promptText">やじるしで あるいて、おみせに ちかづこう！</span><button id="enterBtn" disabled>はいる</button></div>
   <div class="dpad">
     <button id="sitBtn" style="visibility:hidden;font-size:.85rem;font-weight:bold;color:#5a3a00;background:#ffe0b2">🪑 すわる</button><button data-d="up">⬆️</button><div id="dayBtn" style="display:flex;align-items:center;justify-content:center;border-radius:14px;font-size:.85rem;font-weight:bold;color:#5a3a00;background:#fff59d;box-shadow:0 4px 0 #9e9e9e">🌞 8:00</div><button id="takeBtn" style="font-size:.7rem;font-weight:bold;color:#5a3a00;background:#ffcc80;line-height:1.2">🛍️<br>もちかえり<br><span id="takeN">0</span>こ</button>
-    <button data-d="left">⬅️</button><button data-d="down">⬇️</button><button data-d="right">➡️</button>
+    <button data-d="left">⬅️</button><button data-d="down">⬇️</button><button data-d="right">➡️</button><button id="giftBtn" style="font-size:.62rem;font-weight:bold;color:#5a3a00;background:#f8bbd0;line-height:1.2">🎁<br>ゲーセンの<br>もの</button>
   </div>
 
   <script src="games.js?v=131"></script>
-  <script src="hero.js?v=25"></script>
+  <script src="hero.js?v=26"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const T = 96, COLS = 11, PER_ROW = 5;
@@ -219,6 +219,21 @@
         setTimeout(() => { cl.style.top = '0'; if (Math.random() < 0.45) { const p = PRIZES[Math.floor(Math.random() * PRIZES.length)]; prizes.push(p); localStorage.setItem('soutaTownPrizes', JSON.stringify(prizes)); o.querySelector('#m').textContent = `🎉 ${p} を ゲット！`; beep(784, .3); } else { o.querySelector('#m').textContent = 'ざんねん… もういっかい！'; beep(196, .3); } upd(); busy = false; }, 2300);
       };
     }
+    // ゲーセンで とった もの（てに もつと ガード +1）
+    function openGifts() {
+      if (foodOpen) return;
+      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">🎁 ゲームセンターで とった もの</div><div style="font-size:.85rem">1つ てに もつと 🛡️ガードが 1 あがるよ</div><div id="m" style="${MSG}"></div><div id="l"></div>`);
+      const draw = () => {
+        const held = localStorage.getItem('soutaHeldPrize') || '';
+        o.querySelector('#m').textContent = held ? `いま ${held} を てに もっているよ。🛡️ガード +1！` : (prizes.length ? 'どれを もつ？' : 'まだ なにも ないよ。ゲームセンターで とってこよう！');
+        const l = o.querySelector('#l'); l.innerHTML = '';
+        prizes.forEach(p => { const b = document.createElement('button'); b.textContent = p + (p === held ? '（もってる）' : ''); b.style.cssText = BS + (p === held ? 'background:#43a047;box-shadow:0 3px 0 #2e7d32;' : '');
+          b.onclick = () => { localStorage.setItem('soutaHeldPrize', p); refreshHud(); say(`🛡️ ${p} を てに もった！ ガードが 1 あがったよ`); draw(); }; l.appendChild(b); });
+        if (held) { const d = document.createElement('button'); d.textContent = '✋ てから はなす'; d.style.cssText = BS + 'background:#999;box-shadow:0 3px 0 #666;'; d.onclick = () => { localStorage.removeItem('soutaHeldPrize'); refreshHud(); draw(); }; l.appendChild(d); }
+      };
+      draw();
+    }
+    $('giftBtn').addEventListener('click', openGifts);
     // スーパー銭湯（おんせん）
     function openOnsen() {
       const o = modal(`<div style="font-size:1.2rem;font-weight:bold">♨️ スーパー銭湯</div><div style="position:relative;height:130px;border-radius:12px;background:linear-gradient(#b3e5fc,#4fc3f7);border:6px solid #8d6e63;margin:8px 0;overflow:hidden"><div class="steam" style="left:20%">♨️</div><div class="steam" style="left:50%;animation-delay:-1s">♨️</div><div class="steam" style="left:75%;animation-delay:-2s">♨️</div><div style="position:absolute;bottom:6px;left:0;right:0;font-size:2.2rem" id="me">🧖</div></div><div id="m" style="${MSG}">おんせんに はいって ぽかぽか しよう！</div><div style="height:10px;background:#ddd;border-radius:6px;overflow:hidden"><div id="p" style="height:100%;width:0;background:#ff7043;transition:width 5s linear"></div></div><button id="b" style="${BS}">♨️ おんせんに はいる</button>`);
@@ -284,7 +299,8 @@
       $('stText').textContent = `${h.created ? h.name : 'ソウスケ'}　Lv${s.level}　⚔️${s.atk} 🛡️${s.def}${typeof hurt !== 'undefined' && hurt ? ' 🤕けが' : ''}`;
       $('xpBar').style.width = Math.min(100, Math.round(100 * s.into / s.need)) + '%';
       $('money').textContent = '💰 ' + money();
-      player.innerHTML = Hero.figure(15) + (typeof hurt !== 'undefined' && hurt ? '<div style="position:absolute;left:50%;top:6px;transform:translateX(-50%);font-size:1.6rem">🤕</div><div style="position:absolute;right:20px;bottom:24px;font-size:1.2rem">🩹</div>' : '');
+      const held = localStorage.getItem('soutaHeldPrize');
+      player.innerHTML = Hero.figure(15) + (held ? `<div style="position:absolute;right:14px;top:52px;font-size:1.3rem">${held.split(' ')[0]}</div>` : '') + (typeof hurt !== 'undefined' && hurt ? '<div style="position:absolute;left:50%;top:6px;transform:translateX(-50%);font-size:1.6rem">🤕</div><div style="position:absolute;right:20px;bottom:24px;font-size:1.2rem">🩹</div>' : '');
     }
 
     function camera() {

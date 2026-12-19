@@ -82,7 +82,7 @@
     const weapon = weaponOf(h.eq.weapon);
     const worn = {}; let defPower = 0;
     SLOTS.forEach(sl => { worn[sl] = ARMOR[h.eq[sl]] || ARMOR[SLOT_DEF[sl].pre + '0']; defPower += worn[sl].power; });
-    return { hero: h, level: lv, atk: weapon.power + lv, def: defPower + lv, weapon, worn,
+    return { hero: h, level: lv, atk: weapon.power + lv, def: defPower + lv + (localStorage.getItem('soutaHeldPrize') ? 1 : 0), weapon, worn,
       into: h.xp - xpForLevel(lv), need: xpForLevel(lv + 1) - xpForLevel(lv) };
   }
 
