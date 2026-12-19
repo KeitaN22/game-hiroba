@@ -284,7 +284,7 @@
       $('stText').textContent = `${h.created ? h.name : 'ソウスケ'}　Lv${s.level}　⚔️${s.atk} 🛡️${s.def}${typeof hurt !== 'undefined' && hurt ? ' 🤕けが' : ''}`;
       $('xpBar').style.width = Math.min(100, Math.round(100 * s.into / s.need)) + '%';
       $('money').textContent = '💰 ' + money();
-      player.innerHTML = Hero.figure(15);
+      player.innerHTML = Hero.figure(15) + (typeof hurt !== 'undefined' && hurt ? '<div style="position:absolute;left:50%;top:6px;transform:translateX(-50%);font-size:1.6rem">🤕</div><div style="position:absolute;right:20px;bottom:24px;font-size:1.2rem">🩹</div>' : '');
     }
 
     function camera() {
@@ -315,7 +315,10 @@
       if (sitting) return; // すわっている ときは あるけない（「たつ」で たてるよ）
       facing = d;
       const [dx, dy] = DIRS[d], nx = pos.x + dx, ny = pos.y + dy;
-      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || shops[nx + ',' + ny]) { updatePrompt(); return; }
+      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || shops[nx + ',' + ny]) {
+        if (shops[nx + ',' + ny] && !hurt && Math.random() < 0.35) { setHurt(true); say('🤕 おみせに ごつん！ けがを しちゃった。びょういんで なおそう'); }
+        updatePrompt(); return;
+      }
       // ひとには ぶつからない：すりぬけて とおれる
       lastPos = { x: pos.x, y: pos.y };
       pos = { x: nx, y: ny }; place();
