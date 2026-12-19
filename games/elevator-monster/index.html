@@ -14,11 +14,14 @@
   .msg.bad { color: #ff8a80; }
   .shaft { position: relative; height: 230px; background: linear-gradient(180deg, #cfd8dc, #b0bec5); border: 6px solid #546e7a; border-radius: 16px; overflow: hidden; }
   .floorSign { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); background: #111; color: #ff5252; font-weight: bold; font-size: 1.3rem; padding: 2px 14px; border-radius: 8px; font-family: monospace; z-index: 4; }
+  .place { position: absolute; top: 8px; left: 8px; background: rgba(255,255,255,.85); color: #111; font-weight: bold; font-size: .75rem; padding: 2px 8px; border-radius: 8px; z-index: 4; }
+  .deco { position: absolute; top: 4px; right: 6px; font-size: 1.1rem; z-index: 0; letter-spacing: 6px; max-width: 30%; overflow: hidden; white-space: nowrap; }
   .inside { position: absolute; left: 20%; right: 20%; top: 42px; bottom: 0; background: #eceff1; border: 4px solid #78909c; border-bottom: none; display: flex; align-items: flex-end; justify-content: center; flex-wrap: wrap; padding: 4px; font-size: 1.1rem; overflow: hidden; z-index: 1; }
   .door { position: absolute; top: 42px; bottom: 0; width: 30%; background: repeating-linear-gradient(90deg, #90a4ae 0 6px, #78909c 6px 12px); z-index: 3; transition: transform .25s; }
   .door.l { left: 20%; } .door.r { right: 20%; }
   .open .door.l { transform: translateX(-100%); } .open .door.r { transform: translateX(100%); }
   .visitor { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); font-size: 4.5rem; z-index: 5; line-height: 1; transition: bottom .3s; }
+  .visitor.small { font-size: 3.2rem; white-space: nowrap; }
   .visitor.in { bottom: 20px; transform: translateX(-50%) scale(.6); }
   .timer { height: 8px; background: #455a64; border-radius: 4px; overflow: hidden; margin: 8px 0; }
   .timer i { display: block; height: 100%; width: 100%; background: #ffb300; }
@@ -47,6 +50,8 @@
     <div class="msg" id="msg">&nbsp;</div>
     <div class="shaft" id="shaft">
       <div class="floorSign" id="sign">2F</div>
+      <div class="place" id="place"></div>
+      <div class="deco" id="deco"></div>
       <div class="inside" id="inside"></div>
       <div class="visitor" id="vis"></div>
       <div class="door l"></div><div class="door r"></div>
@@ -61,8 +66,9 @@
     <div class="overlay" id="startOverlay">
       <h2>🛗 エレベーター</h2>
       <p>
-        ひとが のりに くるよ。🧑👩👵🧒 は <b>いれる</b>！<br>
-        👹🧟👻👽 の <b>モンスター</b> は ぜったい <b>しめる</b>！<br>
+        ドアの まえに 1〜3にんが やってくるよ。<br>
+        だれが <b>モンスター</b> か、よく みて！<br>
+        ぜんいん ひとなら <b>いれる</b>、モンスターが まざってたら <b>しめる</b>！<br>
         モンスターを いれちゃうと ❤️が へるよ。3つで おしまい。<br>
         15にん あつめたら「1かいへ もどる」で つぎの かいへ！<br>
         45かいまで めざそう！ のろのろ してると ひとは かえっちゃうし、モンスターは かってに はいってくるよ！
@@ -81,21 +87,40 @@
   <script>
     const $ = (id) => document.getElementById(id);
     $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
-    const PEOPLE = ['🧑', '👩', '👵', '👴', '🧒', '👧', '👦', '👮', '👩‍🍳', '🧑‍🚀'], MONS = ['👹', '🧟', '👻', '👽', '👺', '🦖', '🧛'];
+    const PEOPLE = ['🧑', '👩', '👵', '👴', '🧒', '👧', '👦', '👮', '👩‍🍳', '🧑‍🚀', '🧑‍🏫', '👨‍🔧'], MONS = ['👹', '🧟', '👻', '👽', '👺', '🦖', '🧛', '🤡', '🦹'];
+    // へやの しゅるい（かいに よって かわるよ）
+    const THEMES = [
+      { n: '🏨 ホテルの ろうか', bg: 'linear-gradient(180deg,#d7b98e,#a67c52)', deco: '🛎️🚪🖼️🚪🛎️' },
+      { n: '🏫 がっこうの ろうか', bg: 'linear-gradient(180deg,#e8f5e9,#a5d6a7)', deco: '📚🚪🎒🚪🔔' },
+      { n: '🏥 びょういん', bg: 'linear-gradient(180deg,#e3f2fd,#90caf9)', deco: '💉🚪🩺🚪💊' },
+      { n: '🏬 デパート', bg: 'linear-gradient(180deg,#fce4ec,#f48fb1)', deco: '👗🛍️🧸🛍️👟' },
+      { n: '🏚️ おばけやしき', bg: 'linear-gradient(180deg,#4a3b5c,#241a30)', deco: '🕸️🕯️🪦🕯️🕸️' },
+      { n: '🚀 うちゅうステーション', bg: 'linear-gradient(180deg,#37474f,#102027)', deco: '🛰️⭐🪐⭐🌙' },
+    ];
+    const theme = () => THEMES[Math.floor((floor - 2) / 4) % THEMES.length];
     const NEED = 15, TOP = 45;
     let floor, cnt, hearts, vis, loop = null, last = 0, gap = 0, playing = false, cleared = 0, ready = false;
 
     function setMsg(t, bad) { $('msg').textContent = t; $('msg').className = 'msg' + (bad ? ' bad' : ''); }
-    function drawHud() { $('fl').textContent = floor; $('cnt').textContent = cnt; $('hearts').textContent = '❤️'.repeat(hearts) + '🖤'.repeat(3 - hearts); $('sign').textContent = floor + 'F'; }
+    function drawHud() {
+      $('fl').textContent = floor; $('cnt').textContent = cnt; $('hearts').textContent = '❤️'.repeat(hearts) + '🖤'.repeat(3 - hearts); $('sign').textContent = floor + 'F';
+      const th = theme(); $('shaft').style.background = th.bg; $('place').textContent = th.n; $('deco').textContent = th.deco;
+    }
     function waitSec() { return Math.max(1.4, 4 - floor * 0.06); }
     function monsterP() { return Math.min(0.5, 0.2 + floor * 0.007); }
 
     function newVisitor() {
-      const mon = Math.random() < monsterP();
-      const e = mon ? MONS[Math.floor(Math.random() * MONS.length)] : PEOPLE[Math.floor(Math.random() * PEOPLE.length)];
-      vis = { mon, e, t: waitSec(), max: waitSec() };
-      $('vis').textContent = e; $('vis').className = 'visitor';
-      $('shaft').classList.add('open'); setMsg(mon ? '⚠️ …なんか へんな ひとが きた！' : 'ひとが きたよ');
+      // 1〜3にん（たかい かいは 4にんも）。だれが モンスターかは じぶんで みやぶろう！
+      const n = 1 + Math.floor(Math.random() * (floor > 20 ? 4 : 3));
+      const list = [];
+      for (let i = 0; i < n; i++) {
+        const mon = Math.random() < monsterP();
+        list.push({ mon, e: mon ? MONS[Math.floor(Math.random() * MONS.length)] : PEOPLE[Math.floor(Math.random() * PEOPLE.length)] });
+      }
+      const w = waitSec() + (n - 1) * 0.6;
+      vis = { list, mon: list.some(x => x.mon), t: w, max: w };
+      $('vis').textContent = list.map(x => x.e).join(''); $('vis').className = 'visitor' + (n > 2 ? ' small' : '');
+      $('shaft').classList.add('open'); setMsg('…');
     }
     function endVisit(inside) {
       $('shaft').classList.remove('open');
@@ -106,18 +131,18 @@
     function letIn(auto) {
       if (!vis || !playing) return;
       if (vis.mon) {
-        hearts--; GameAudio.playFailBuzz(); setMsg(auto ? '😱 モンスターが かってに はいってきた！' : '😱 モンスターを いれちゃった！', true);
-        $('inside').textContent = $('inside').textContent; drawHud(); endVisit(true);
+        hearts--; GameAudio.playFailBuzz(); setMsg(auto ? '😱 モンスターが かってに はいってきた！' : '😱 モンスターが まぎれてた！', true);
+        drawHud(); endVisit(true);
         if (hearts <= 0) setTimeout(over, 600);
         return;
       }
-      cnt++; $('inside').textContent += vis.e; GameAudio.playClickTick(); setMsg('✅ どうぞ〜！'); drawHud(); endVisit(true);
+      cnt += vis.list.length; $('inside').textContent += vis.list.map(x => x.e).join(''); GameAudio.playClickTick(); setMsg('✅ どうぞ〜！'); drawHud(); endVisit(true);
       if (cnt >= NEED) { ready = true; $('bGo').disabled = false; setMsg('🎉 15にん そろった！「1かいへ もどる」を おそう！'); GameAudio.playClearFanfare(); }
     }
     function shut() {
       if (!vis || !playing) return;
       GameAudio.playClickTick();
-      setMsg(vis.mon ? '👍 ナイス！ モンスターを しめだした！' : '😢 ひとを しめだしちゃった…');
+      setMsg(vis.mon ? '👍 ナイス！ モンスターが いた！' : '😢 ぜんいん ひとだった…');
       endVisit(false);
     }
     function tick() {
