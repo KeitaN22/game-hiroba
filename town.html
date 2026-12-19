@@ -172,8 +172,7 @@
       facing = d;
       const [dx, dy] = DIRS[d], nx = pos.x + dx, ny = pos.y + dy;
       if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || shops[nx + ',' + ny]) { updatePrompt(); return; }
-      const bump = npcs.find(n => n.x === nx && n.y === ny);
-      if (bump) { npcSay(bump); updatePrompt(); return; } // ひとに ぶつかったら はなしかけられる
+      // ひとには ぶつからない：すりぬけて とおれる
       pos = { x: nx, y: ny }; place();
     }
 
