@@ -198,7 +198,15 @@
         <div style="position:absolute;left:14px;bottom:8px;width:120px;height:26px;border-radius:50%;background:#7e57c2;opacity:.85"></div>
         <div id="zz" style="position:absolute;right:60px;top:50px;font-size:1.6rem;display:none">💤</div>
       </div>`;
-      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">🏨 ホテル</div>${room}<div id="m" style="${MSG}">${nightNow ? 'ねむく なったね。ベッドで ねる？' : 'いいおへやだね。ねるのは よるに なってからだよ。'}</div><button id="b" style="${BS}${nightNow ? '' : 'opacity:.45'}">😴 ねる</button>`);
+      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">🏨 ホテル</div>${room}<div id="m" style="${MSG}">${nightNow ? 'ねむく なったね。ベッドで ねる？' : 'いいおへやだね。ねるのは よるに なってからだよ。'}</div><button id="b" style="${BS}${nightNow ? '' : 'opacity:.45'}">😴 ねる</button><button id="bu" style="${BS}background:#7e57c2;box-shadow:0 3px 0 #4527a0">🎒 かった ものを つかう</button><div id="hb" style="margin-top:6px"></div>`);
+      const HU = { 'おにぎり': 'へやで おにぎりを もぐもぐ。おいしい〜！', 'ジュース': 'ソファで ジュースを ごくごく。ぷはぁ〜！', 'ヘッドホン': 'ヘッドホンを つけて、ベッドで おんがくを きいた。♪ きもちいい〜', 'あたらしい くつ': 'あたらしい くつを はいて、へやを ぐるぐる あるいた。かるくて たのしい！', 'ゲーム': 'ベッドに ころがって ゲームを した。やめられない〜！🎮', 'ぬいぐるみ': 'ぬいぐるみを まくらの よこに おいた。いっしょに ねよう🧸', 'リュック': 'リュックに にもつを つめて、あしたの おでかけの じゅんび！', 'うでどけい': 'うでどけいを つけて じかんを みた。かっこいい！⌚' };
+      o.querySelector('#bu').onclick = () => {
+        const hb = o.querySelector('#hb'); hb.innerHTML = '';
+        if (!mbag.length) { o.querySelector('#m').textContent = 'もちものが ないよ。ショッピングモールで かってこよう！'; return; }
+        o.querySelector('#m').textContent = 'なにを つかう？';
+        mbag.forEach((i, idx) => { const it = MALL_ITEMS[i], b = document.createElement('button'); b.textContent = it.e + ' ' + it.n; b.style.cssText = BS + 'background:#ab47bc;box-shadow:0 3px 0 #6a1b9a;';
+          b.onclick = () => { o.querySelector('#m').textContent = `${it.e} ${HU[it.n] || it.use}`; if (it.eat) { mbag.splice(idx, 1); localStorage.setItem('soutaTownBag', JSON.stringify(mbag)); o.querySelector('#bu').click(); o.querySelector('#m').textContent = `${it.e} ${HU[it.n]}`; } }; hb.appendChild(b); });
+      };
       o.querySelector('#b').onclick = () => {
         if (!isNight) { o.querySelector('#m').textContent = 'まだ あかるいよ。よるに なったら ねられるよ。'; return; }
         o.querySelector('#zz').style.display = 'block'; o.querySelector('#m').textContent = 'ぐう…ぐう…💤';
