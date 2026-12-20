@@ -518,16 +518,27 @@
       let ctx = null, timer = null, step = 0, on = false;
       const tone = (f, t, d, type, v) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + d + 0.02); };
       const noise = (t, d, v) => { const n = Math.floor(ctx.sampleRate * d), b = ctx.createBuffer(1, n, ctx.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(g); g.connect(ctx.destination); s.start(t); };
-      const SP = 0.17;
+      const SP = 0.125; // はやい テンポ（1ぷ = 8ぶおんぷ ≒ 120BPM のノリノリ）
+      // コード（ド・ラ・ファ・ソ）の ばんごう。1コード = 16ステップ
+      const CH = [[523, 659, 784], [440, 523, 659], [349, 440, 523], [392, 494, 587]];
+      const kick = (t) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12); g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.18); };
       function tick() {
         if (!on) return;
         try {
-          const t = ctx.currentTime + 0.03, s = step % MEL.length;
-          if (MEL[s]) tone(MEL[s], t, SP * 0.9, 'square', 0.035);
-          if (step % 2 === 0) tone(BASS[Math.floor(step / 4) % BASS.length], t, SP * 1.6, 'triangle', 0.09);
-          if (step % 4 === 0) tone(110, t, 0.12, 'sine', 0.14);
-          if (step % 4 === 2) noise(t, 0.09, 0.05);
-          noise(t, 0.03, 0.02);
+          const t = ctx.currentTime + 0.03, s = step % 16, bar = Math.floor(step / 16), ch = CH[bar % 4], big = bar % 8 >= 4;
+          // キック（4つうち）・クラップ・ハイハット（うら）
+          if (s % 4 === 0) kick(t);
+          if (s === 4 || s === 12) { noise(t, 0.12, 0.09); tone(220, t, 0.06, 'square', 0.03); }
+          if (s % 2 === 1) noise(t, 0.04, 0.045); else noise(t, 0.02, 0.015);
+          // ベース（はねる）
+          const root = ch[0] / 4; tone(s % 4 === 2 ? root * 2 : root, t, SP * 0.9, 'sawtooth', 0.07);
+          // アルペジオ（きらきら）
+          tone(ch[s % 3] * (s % 8 < 4 ? 1 : 2), t, SP * 0.8, 'square', 0.03);
+          // メロディ（ノリノリの フレーズ）。うしろの 4コードは 1オクターブ うえで もりあがる
+          const m = [0, 2, 4, 2, 0, 2, 4, 7, 4, 2, 0, 2, 4, 7, 9, 7][s]; const sc = [1, 1.122, 1.26, 1.335, 1.498, 1.682, 1.888, 2][m % 8 === m ? m : 7];
+          if (s % 2 === 0 || s === 15) tone(ch[0] * sc * (big ? 2 : 1), t, SP * 1.4, 'sawtooth', 0.035);
+          // コードを ジャンッと ならす（あたまと 3はくめ）
+          if (s === 0 || s === 6 || s === 10) ch.forEach(f => tone(f, t, SP * 1.5, 'square', 0.025));
           step++;
         } catch (e) {}
         timer = setTimeout(tick, SP * 1000);
