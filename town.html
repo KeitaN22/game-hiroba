@@ -511,8 +511,38 @@
     // ---- あさ と よる ----
     const PARTY_LINES = ['パーティーだ パーティーだ！🎉', 'よるだ〜！ パーティーだ〜！🎊', 'みんなで おどろう！💃', 'わーい！ よるの パーティー！🥳', 'かんぱ〜い！🥂', 'たのしいね〜！ もっと もりあがろう！🎶', 'ライトが きれい！ パーティー サイコー！✨'];
     let isNight = false;
+    // ---- よるの パーティーBGM（にぎやかな ビート + ベース + メロディ） ----
+    const PARTY = (() => {
+      const MEL = [523, 659, 784, 659, 880, 784, 659, 523, 587, 740, 880, 740, 988, 880, 740, 587, 523, 659, 784, 1047, 988, 880, 784, 659, 587, 659, 784, 880, 784, 659, 587, 0];
+      const BASS = [131, 131, 165, 165, 147, 147, 196, 196];
+      let ctx = null, timer = null, step = 0, on = false;
+      const tone = (f, t, d, type, v) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + d + 0.02); };
+      const noise = (t, d, v) => { const n = Math.floor(ctx.sampleRate * d), b = ctx.createBuffer(1, n, ctx.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(g); g.connect(ctx.destination); s.start(t); };
+      const SP = 0.17;
+      function tick() {
+        if (!on) return;
+        try {
+          const t = ctx.currentTime + 0.03, s = step % MEL.length;
+          if (MEL[s]) tone(MEL[s], t, SP * 0.9, 'square', 0.035);
+          if (step % 2 === 0) tone(BASS[Math.floor(step / 4) % BASS.length], t, SP * 1.6, 'triangle', 0.09);
+          if (step % 4 === 0) tone(110, t, 0.12, 'sine', 0.14);
+          if (step % 4 === 2) noise(t, 0.09, 0.05);
+          noise(t, 0.03, 0.02);
+          step++;
+        } catch (e) {}
+        timer = setTimeout(tick, SP * 1000);
+      }
+      return {
+        start() { if (on) { try { if (ctx && ctx.state === 'suspended') ctx.resume(); } catch (e) {} return; } try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); } catch (e) { return; } on = true; step = 0; tick(); },
+        stop() { on = false; clearTimeout(timer); },
+        get on() { return on; },
+      };
+    })();
+    // ブラウザは さいしょの タッチまで おとを だせないので、タッチしたら よるなら ながす
+    ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => { if (isNight) PARTY.start(); }, { passive: true }));
     function setNight(n) {
       isNight = n; nightEl.style.opacity = n ? '1' : '0'; document.body.classList.toggle('night', n);
+      if (n) PARTY.start(); else PARTY.stop();
       if (n) {
         const bs = benches.slice().sort(() => Math.random() - 0.5), order = npcs.slice().sort(() => Math.random() - 0.5);
         let bi = 0;
