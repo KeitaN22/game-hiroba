@@ -191,10 +191,29 @@
         ['🐾', 'ペット', () => show(pet ? `${pet} が いっしょに あるいているよ！` : 'ペットは まだ いないよ。ペットショップで もらえるよ。')],
         ['🩹', 'からだ', () => show(hurt ? '🤕 けがを しているよ。びょういん・スーパー銭湯・ホテルで なおるよ。' : '😊 げんき いっぱい！ けがは ないよ。')],
         ['📞', 'でんわ', () => dial()],
+        ['🎮', 'ゲーム', () => game()],
         ['📷', 'カメラ', () => camera()],
         ['🖼️', 'ギャラリー', () => gallery()],
         ['🎵', 'おんがく', () => { if (PARTY.on) { PARTY.stop(); show('🎵 おんがくを とめたよ。'); } else { PARTY.start(); show('🎵 パーティーの きょくを ながしたよ！ もういちど おすと とまるよ。'); } }],
       ];
+      // スマホゲーム：モグラたたき（20びょう）
+      let gTimers = [];
+      const stopG = () => { gTimers.forEach(t => { clearInterval(t); clearTimeout(t); }); gTimers = []; };
+      const stopClock = o._stop; o._stop = () => { stopG(); if (stopClock) stopClock(); };
+      function game() {
+        stopG(); const BK = 'soutaPhoneMole', best = () => parseInt(localStorage.getItem(BK) || '0', 10);
+        const pm = o.querySelector('#pm'); pm.innerHTML = `<div style="font-weight:bold">🎮 モグラたたき</div><div id="gi" style="font-size:.85rem;margin:2px 0">ベストスコア：${best()}てん</div><div id="gg" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0"></div><button id="gs" style="${BS}background:#43a047;box-shadow:0 3px 0 #2e7d32">▶ スタート</button>`;
+        const g = pm.querySelector('#gg'), cells = [];
+        for (let i = 0; i < 9; i++) { const c = document.createElement('button'); c.style.cssText = 'height:58px;font-size:1.9rem;border:none;border-radius:12px;background:#8d6e63;box-shadow:inset 0 -6px 0 #5d4037;cursor:pointer'; c.dataset.on = ''; cells.push(c); g.appendChild(c); }
+        let score = 0, left = 0, run = false;
+        const info = () => { pm.querySelector('#gi').textContent = run ? `のこり ${left}びょう　スコア ${score}てん` : pm.querySelector('#gi').textContent; };
+        cells.forEach(c => { c.onclick = () => { if (!run || !c.dataset.on) return; score += c.dataset.on === 'b' ? -2 : 1; c.textContent = c.dataset.on === 'b' ? '💥' : '⭐'; c.dataset.on = ''; info(); }; });
+        pm.querySelector('#gs').onclick = () => {
+          if (run) return; stopG(); score = 0; left = 20; run = true; cells.forEach(c => { c.textContent = ''; c.dataset.on = ''; }); info();
+          gTimers.push(setInterval(() => { left--; info(); if (left <= 0) { run = false; stopG(); cells.forEach(c => { c.textContent = ''; c.dataset.on = ''; }); const nb = score > best(); if (nb) localStorage.setItem(BK, String(score)); pm.querySelector('#gi').textContent = `おわり！ ${score}てん${nb ? ' 🎉 ベストこうしん！' : ''}（ベスト ${best()}てん）`; } }, 1000));
+          gTimers.push(setInterval(() => { if (!run) return; const c = cells[Math.floor(Math.random() * 9)]; if (c.dataset.on) return; const bomb = Math.random() < 0.2; c.dataset.on = bomb ? 'b' : 'm'; c.textContent = bomb ? '💣' : '🐹'; gTimers.push(setTimeout(() => { if (c.dataset.on) { c.dataset.on = ''; c.textContent = ''; } }, 750)); }, 480));
+        };
+      }
       // でんわ
       function dial() {
         const pm = o.querySelector('#pm'); pm.innerHTML = '<div style="font-weight:bold;margin-bottom:4px">📞 でんわ　だれに かける？</div><div id="dl" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"></div><div id="dm" style="margin-top:8px;background:#e8f5e9;border-radius:10px;padding:8px;min-height:48px;font-size:.85rem"></div>';
