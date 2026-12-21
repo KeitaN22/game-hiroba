@@ -194,10 +194,17 @@
         ['🩹', 'からだ', () => show(hurt ? '🤕 けがを しているよ。びょういん・スーパー銭湯・ホテルで なおるよ。' : '😊 げんき いっぱい！ けがは ないよ。')],
         ['📞', 'でんわ', () => dial()],
         ['🎮', 'ゲーム', () => game()],
+        ['🕹️', 'ぜんぶの ゲーム', () => allGames()],
         ['📷', 'カメラ', () => camera()],
         ['🖼️', 'ギャラリー', () => gallery()],
         ['🎵', 'おんがく', () => { if (PARTY.on) { PARTY.stop(); show('🎵 おんがくを とめたよ。'); } else { PARTY.start(); show('🎵 パーティーの きょくを ながしたよ！ もういちど おすと とまるよ。'); } }],
       ];
+      // ひろばの ぜんぶの ゲームを スマホから あそぶ
+      function allGames() {
+        const pm = o.querySelector('#pm'); const list = (typeof GAMES !== 'undefined') ? GAMES : [];
+        pm.innerHTML = `<div style="font-weight:bold;margin-bottom:4px">🕹️ ぜんぶの ゲーム（${list.length}こ）</div><div style="font-size:.75rem;margin-bottom:4px">タップすると ゲームが はじまるよ</div><div id="ag" style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;max-height:260px;overflow-y:auto"></div>`;
+        list.forEach(g => { const b = document.createElement('button'); b.innerHTML = `<div style="font-size:1.5rem">${g.emoji || '🎮'}</div><div style="font-size:.6rem;font-weight:bold;line-height:1.1">${g.title}</div>`; b.style.cssText = `border:none;background:${g.color || '#5c6bc0'};color:#fff;border-radius:10px;padding:6px 2px;cursor:pointer`; b.onclick = () => { location.href = g.path; }; pm.querySelector('#ag').appendChild(b); });
+      }
       // スマホゲーム：モグラたたき（20びょう）
       let gTimers = [];
       const stopG = () => { gTimers.forEach(t => { clearInterval(t); clearTimeout(t); }); gTimers = []; };
