@@ -211,7 +211,7 @@
         pm.querySelector('#gs').onclick = () => {
           if (run) return; stopG(); score = 0; left = 20; run = true; cells.forEach(c => { c.textContent = ''; c.dataset.on = ''; }); info();
           gTimers.push(setInterval(() => { left--; info(); if (left <= 0) { run = false; stopG(); cells.forEach(c => { c.textContent = ''; c.dataset.on = ''; }); const nb = score > best(); if (nb) localStorage.setItem(BK, String(score)); pm.querySelector('#gi').textContent = `おわり！ ${score}てん${nb ? ' 🎉 ベストこうしん！' : ''}（ベスト ${best()}てん）`; } }, 1000));
-          gTimers.push(setInterval(() => { if (!run) return; const c = cells[Math.floor(Math.random() * 9)]; if (c.dataset.on) return; const bomb = Math.random() < 0.2; c.dataset.on = bomb ? 'b' : 'm'; c.textContent = bomb ? '💣' : '🐹'; gTimers.push(setTimeout(() => { if (c.dataset.on) { c.dataset.on = ''; c.textContent = ''; } }, 750)); }, 480));
+          gTimers.push(setInterval(() => { if (!run) return; const c = cells[Math.floor(Math.random() * 9)]; if (c.dataset.on) return; const bomb = Math.random() < 0.2; c.dataset.on = bomb ? 'b' : 'm'; c.textContent = bomb ? '💣' : '🐹'; gTimers.push(setTimeout(() => { if (c.dataset.on) { c.dataset.on = ''; c.textContent = ''; } }, 1100)); }, 560));
         };
       }
       // でんわ
