@@ -113,8 +113,9 @@
       `<div style="${SB}background:#fff;border:3px solid #2e7d32;border-radius:6px;padding:3px 0;color:#c62828;box-shadow:0 0 0 3px #c62828"><div style="font-size:.85rem">🍕 PIZZA</div><div style="font-size:.6rem;color:#2e7d32">ピザ やさん</div></div>${POLE}`,
       `<div style="${SB}background:#e53935;border:3px solid #fff;border-radius:6px;padding:3px 0;color:#fff"><div style="font-size:1rem;line-height:1">〒</div><div style="font-size:.6rem">ゆうびんきょく</div></div>${POLE}`,
       `<div style="${SB}background:linear-gradient(#f06292,#ad1457);border:3px solid #fff;border-radius:10px;padding:3px 0;color:#fff;box-shadow:0 0 0 3px #ad1457"><div style="font-size:.9rem;letter-spacing:2px">🏬 MALL</div><div style="font-size:.55rem">ショッピングモール</div></div>${POLE}`,
+      `<div style="${SB}background:#fff8e1;border:3px solid #8d6e63;border-radius:6px;padding:3px 0;color:#5d4037;box-shadow:0 0 0 3px #e53935"><div style="font-size:1.1rem;line-height:1">🏠</div><div style="font-size:.65rem">ソウスケの おうち</div></div>${POLE}`,
     ];
-    const benches = [], signTiles = {}, trashTiles = {};
+    const benches = [], signTiles = {}, trashTiles = {}; let houseDone = false;
     // もちものの ごうけい（モールの もの + もちかえり + ゲーセンの もの）は 20こまで
     const totalItems = () => mbag.length + takeout.length + prizes.length;
     const MAXITEMS = 20;
@@ -189,10 +190,26 @@
         ['🎒', 'もちもの', () => show(`🎒 もちもの：${totalItems()}こ（${MAXITEMS}こまで）<br>モールの ふくろ ${mbag.length}/8　もちかえり ${takeout.length}　ゲーセン ${prizes.length}<br>${mbag.map(i => MALL_ITEMS[i].e).join(' ')} ${takeout.map(s => s.split(' ')[0]).join(' ')} ${prizes.map(s => s.split(' ')[0]).join(' ')}`)],
         ['🐾', 'ペット', () => show(pet ? `${pet} が いっしょに あるいているよ！` : 'ペットは まだ いないよ。ペットショップで もらえるよ。')],
         ['🩹', 'からだ', () => show(hurt ? '🤕 けがを しているよ。びょういん・スーパー銭湯・ホテルで なおるよ。' : '😊 げんき いっぱい！ けがは ないよ。')],
+        ['📞', 'でんわ', () => dial()],
         ['📷', 'カメラ', () => camera()],
         ['🖼️', 'ギャラリー', () => gallery()],
         ['🎵', 'おんがく', () => { if (PARTY.on) { PARTY.stop(); show('🎵 おんがくを とめたよ。'); } else { PARTY.start(); show('🎵 パーティーの きょくを ながしたよ！ もういちど おすと とまるよ。'); } }],
       ];
+      // でんわ
+      function dial() {
+        const pm = o.querySelector('#pm'); pm.innerHTML = '<div style="font-weight:bold;margin-bottom:4px">📞 でんわ　だれに かける？</div><div id="dl" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"></div><div id="dm" style="margin-top:8px;background:#e8f5e9;border-radius:10px;padding:8px;min-height:48px;font-size:.85rem"></div>';
+        const say2 = (t) => { pm.querySelector('#dm').innerHTML = t; };
+        const FR = ['もしもし！ ソウスケくん？ いま まちの ベンチに いるよ！', 'やあ！ よるは パーティーだから おいでよ〜🎉', 'きょう ゲームセンターで ぬいぐるみ とれたよ！🧸', 'いま ラーメン たべてるんだ。おいしいよ〜🍜', 'あした いっしょに あそぼうね！'];
+        const C = [
+          ['🍕 ピザやさん', () => { if (totalItems() >= MAXITEMS) { say2('🍕「ピザ、とどけたいけど もちものが いっぱいだよ！ ゴミばこに すててね」'); return; } takeout.push('🍕 とどけてもらった ピザ'); takeout = takeout.slice(-12); localStorage.setItem('soutaTakeout', JSON.stringify(takeout)); refreshTake(); say2('🍕「まいど〜！ ピザを おとどけしたよ。むりょうだよ！ ベンチで たべてね」（もちかえりに はいったよ）'); }],
+          ['🏠 おかあさん', () => say2(`👩「もしもし。${isNight ? 'もう よるだよ。おうちか ホテルで ねようね🌙' : 'いまは ひるまだよ。たのしんでおいで☀️'}」${hurt ? '<br>「けがしてるの？ びょういんに いこうね🏥」' : ''}`)],
+          ['🧑 ともだち', () => say2('🧑「' + FR[Math.floor(Math.random() * FR.length)] + '」')],
+          ['🏨 ホテル', () => say2(isNight ? '🏨「くうしつ ありますよ。ねむく なったら きてね」' : '🏨「くうしつ ありますよ。ねられるのは よるに なってからです」')],
+          ['🏥 びょういん', () => say2(hurt ? '🏥「けがを したのかな？ びょういんに きてね。ホテルや おうち、スーパー銭湯でも なおるよ」' : '🏥「げんきで なによりです！ ころばないように ゆっくり あるいてね」')],
+          ['🚓 おまわりさん', () => say2('🚓「ドライブは あんぜんうんてんで おねがいします！」')],
+        ];
+        C.forEach(([n, f]) => { const b = document.createElement('button'); b.textContent = n; b.style.cssText = 'border:none;background:#43a047;color:#fff;border-radius:12px;padding:10px 4px;font-weight:bold;font-size:.8rem;cursor:pointer'; b.onclick = () => { say2('📞 プルルルル…'); setTimeout(f, 700); }; pm.querySelector('#dl').appendChild(b); });
+      }
       // しゃしんの ほぞん（さいごの 12まい）
       const PKEY = 'soutaTownPhotos';
       const photos = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '[]'); } catch (e) { return []; } };
@@ -297,10 +314,12 @@
       o._stop = () => { clearTimeout(tm); playing = false; };
     }
     // ホテル
-    function openHotel() {
+    function openHome() { openHotel(true); }
+    function openHotel(home) {
       const nightNow = isNight;
       const sky = nightNow ? 'background:#0d1b4e"><div style="position:absolute;right:8px;top:6px;font-size:1.3rem">🌙</div><div style="position:absolute;left:8px;top:30px;font-size:.5rem;color:#fff">✦ ✧ ✦</div></div>' : 'background:#81d4fa"><div style="position:absolute;right:8px;top:6px;font-size:1.3rem">☀️</div></div>';
-      const room = `<div style="position:relative;height:200px;border-radius:12px;overflow:hidden;background:linear-gradient(#efe0c4 0 68%,#8d6e63 68%);border:3px solid #5d4037">
+      const wall = home ? '#ffe9d6 0 68%,#a1887f 68%' : '#efe0c4 0 68%,#8d6e63 68%';
+      const room = `<div style="position:relative;height:200px;border-radius:12px;overflow:hidden;background:linear-gradient(${wall});border:3px solid #5d4037">${home ? '<div style="position:absolute;left:118px;top:84px;font-size:1.8rem">🪴</div><div style="position:absolute;left:14px;bottom:36px;font-size:1.8rem">📺</div><div style="position:absolute;left:62px;bottom:36px;font-size:1.6rem">🧸</div>' : ''}
         <div style="position:absolute;left:14px;top:14px;width:64px;height:76px;border:5px solid #6d4c41;border-radius:4px;overflow:hidden;position:absolute"><div style="position:absolute;inset:0;${sky}<div style="position:absolute;left:50%;top:0;bottom:0;width:3px;background:#6d4c41"></div><div style="position:absolute;top:50%;left:0;right:0;height:3px;background:#6d4c41"></div></div>
         <div style="position:absolute;left:100px;top:22px;width:50px;height:38px;border:4px solid #d4af37;background:linear-gradient(#aed581,#66bb6a);font-size:1.1rem;line-height:30px">⛰️</div>
         <div style="position:absolute;left:162px;top:60px;width:12px;height:50px;background:#37474f;border-radius:3px"></div><div style="position:absolute;left:152px;top:44px;width:32px;height:22px;background:#ffe082;border-radius:8px 8px 3px 3px;${nightNow ? 'box-shadow:0 0 22px 10px rgba(255,224,130,.7)' : ''}"></div>
@@ -308,7 +327,7 @@
         <div style="position:absolute;left:14px;bottom:8px;width:120px;height:26px;border-radius:50%;background:#7e57c2;opacity:.85"></div>
         <div id="zz" style="position:absolute;right:60px;top:50px;font-size:1.6rem;display:none">💤</div>
       </div>`;
-      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">🏨 ホテル</div>${room}<div id="m" style="${MSG}">${nightNow ? 'ねむく なったね。ベッドで ねる？' : 'いいおへやだね。ねるのは よるに なってからだよ。'}</div><button id="b" style="${BS}${nightNow ? '' : 'opacity:.45'}">😴 ねる</button><button id="bu" style="${BS}background:#7e57c2;box-shadow:0 3px 0 #4527a0">🎒 かった ものを つかう</button><div id="hb" style="margin-top:6px"></div>`);
+      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">${home ? '🏠 ソウスケの おうち' : '🏨 ホテル'}</div>${room}<div id="m" style="${MSG}">${home ? (nightNow ? 'ただいま〜！ ねむく なったね。ベッドで ねる？' : 'ただいま〜！ ねるのは よるに なってからだよ。') : (nightNow ? 'ねむく なったね。ベッドで ねる？' : 'いいおへやだね。ねるのは よるに なってからだよ。')}</div><button id="b" style="${BS}${nightNow ? '' : 'opacity:.45'}">😴 ねる</button><button id="bu" style="${BS}background:#7e57c2;box-shadow:0 3px 0 #4527a0">🎒 かった ものを つかう</button><div id="hb" style="margin-top:6px"></div>`);
       const HU = { 'おにぎり': 'へやで おにぎりを もぐもぐ。おいしい〜！', 'ジュース': 'ソファで ジュースを ごくごく。ぷはぁ〜！', 'ヘッドホン': 'ヘッドホンを つけて、ベッドで おんがくを きいた。♪ きもちいい〜', 'あたらしい くつ': 'あたらしい くつを はいて、へやを ぐるぐる あるいた。かるくて たのしい！', 'ゲーム': 'ベッドに ころがって ゲームを した。やめられない〜！🎮', 'ぬいぐるみ': 'ぬいぐるみを まくらの よこに おいた。いっしょに ねよう🧸', 'リュック': 'リュックに にもつを つめて、あしたの おでかけの じゅんび！', 'うでどけい': 'うでどけいを つけて じかんを みた。かっこいい！⌚' };
       o.querySelector('#bu').onclick = () => {
         const hb = o.querySelector('#hb'); hb.innerHTML = '';
@@ -391,7 +410,7 @@
       0: { name: 'カラオケ', emoji: '🎤', btn: 'はいる', open: openKaraoke }, 2: { name: 'ゲームセンター', emoji: '🕹️', btn: 'はいる', open: openArcade },
       4: { name: 'スーパー銭湯', emoji: '♨️', btn: 'はいる', open: openOnsen }, 5: { name: 'ホテル', emoji: '🏨', btn: 'はいる', open: openHotel },
       6: { name: 'びょういん', emoji: '🏥', btn: 'はいる', open: openHospital }, 7: { name: 'ペットショップ', emoji: '🐾', btn: 'はいる', open: openPets },
-      10: { name: 'ゆうびんきょく', emoji: '〒', btn: 'はいる', open: openPost }, 11: { name: 'ショッピングモール', emoji: '🏬', btn: 'はいる', open: openMall },
+      10: { name: 'ゆうびんきょく', emoji: '〒', btn: 'はいる', open: openPost }, 11: { name: 'ショッピングモール', emoji: '🏬', btn: 'はいる', open: openMall }, 12: { name: 'ソウスケの おうち', emoji: '🏠', btn: 'はいる', open: openHome },
     };
     function foodHere() { const key = pos.x + ',' + pos.y; if (trashTiles[key]) return TRASH; const i = signTiles[key]; return i !== undefined ? (FOODS[i] || PLACES[i] || null) : null; }
     function openFood(f) {
@@ -420,7 +439,7 @@
       if (x % 2 === 0) deco(x, y, '', `<div class="pl" style="background:radial-gradient(circle, ${['rgba(255,60,160,.75)', 'rgba(0,229,255,.7)', 'rgba(255,235,59,.7)', 'rgba(118,255,3,.65)'][(x / 2 + y) % 4]} 0%, transparent 70%);margin-left:${T / 2 - 22 - 95 + 0}px;margin-top:-131px"></div>` + '<div style="position:absolute;right:10px;top:10px;width:5px;height:34px;background:#37474f;border-radius:2px"></div><div style="position:absolute;right:3px;top:2px;width:19px;height:19px;border-radius:50%;background:#fff176;box-shadow:0 0 16px 7px rgba(255,241,118,.65)"></div>');
       else {
         const k = decoK++;
-        if (k % 3 === 0) { signTiles[x + ',' + y] = Math.floor(k / 3) % SIGNS.length; deco(x, y, '', `<div class="sg">${SIGNS[Math.floor(k / 3) % SIGNS.length]}</div>`); }
+        if (k % 3 === 0) { let si = Math.floor(k / 3) % SIGNS.length; if (si === 12) { if (houseDone) si = 11; houseDone = true; } signTiles[x + ',' + y] = si; deco(x, y, '', `<div class="sg">${SIGNS[si]}</div>`); }
         else if (k % 3 === 1) { deco(x, y, '', BENCH); benches.push(x + ',' + y); }
         else { trashTiles[x + ',' + y] = true; deco(x, y, '', '<div style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:26px;height:36px"><div style="position:absolute;top:0;left:-3px;right:-3px;height:6px;background:#546e7a;border-radius:3px"></div><div style="position:absolute;top:6px;left:0;right:0;bottom:0;background:linear-gradient(90deg,#78909c,#b0bec5 40%,#78909c);border-radius:0 0 5px 5px"></div><div style="position:absolute;top:12px;left:5px;right:5px;bottom:4px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.25) 0 2px,transparent 2px 6px)"></div></div>'); }
       }
