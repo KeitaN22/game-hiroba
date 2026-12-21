@@ -189,8 +189,65 @@
         ['🎒', 'もちもの', () => show(`🎒 もちもの：${totalItems()}こ（${MAXITEMS}こまで）<br>モールの ふくろ ${mbag.length}/8　もちかえり ${takeout.length}　ゲーセン ${prizes.length}<br>${mbag.map(i => MALL_ITEMS[i].e).join(' ')} ${takeout.map(s => s.split(' ')[0]).join(' ')} ${prizes.map(s => s.split(' ')[0]).join(' ')}`)],
         ['🐾', 'ペット', () => show(pet ? `${pet} が いっしょに あるいているよ！` : 'ペットは まだ いないよ。ペットショップで もらえるよ。')],
         ['🩹', 'からだ', () => show(hurt ? '🤕 けがを しているよ。びょういん・スーパー銭湯・ホテルで なおるよ。' : '😊 げんき いっぱい！ けがは ないよ。')],
+        ['📷', 'カメラ', () => camera()],
+        ['🖼️', 'ギャラリー', () => gallery()],
         ['🎵', 'おんがく', () => { if (PARTY.on) { PARTY.stop(); show('🎵 おんがくを とめたよ。'); } else { PARTY.start(); show('🎵 パーティーの きょくを ながしたよ！ もういちど おすと とまるよ。'); } }],
       ];
+      // しゃしんの ほぞん（さいごの 12まい）
+      const PKEY = 'soutaTownPhotos';
+      const photos = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '[]'); } catch (e) { return []; } };
+      const savePhotos = (a) => { try { localStorage.setItem(PKEY, JSON.stringify(a)); return true; } catch (e) { return false; } };
+      // いまの まちの ようすを えに かく
+      function shoot(cv) {
+        const c = cv.getContext('2d'), W = cv.width, H = cv.height, night = isNight;
+        const sky = c.createLinearGradient(0, 0, 0, H * 0.6); if (night) { sky.addColorStop(0, '#0b1445'); sky.addColorStop(1, '#3949ab'); } else { sky.addColorStop(0, '#4fc3f7'); sky.addColorStop(1, '#e1f5fe'); }
+        c.fillStyle = sky; c.fillRect(0, 0, W, H);
+        c.font = '34px serif'; c.textAlign = 'center'; c.fillText(night ? '🌙' : '☀️', W * 0.85, 44);
+        if (night) { c.font = '14px serif'; for (let i = 0; i < 10; i++) c.fillText('✨', (i * 71 + 20) % W, 20 + (i * 37) % 70); }
+        c.fillStyle = night ? '#37474f' : '#90a4ae'; c.fillRect(0, H * 0.6, W, H * 0.4);
+        c.fillStyle = night ? '#263238' : '#cfd8dc'; for (let i = 0; i < 5; i++) c.fillRect(20 + i * 70, H * 0.8, 40, 5);
+        // ちかくの おみせ・ベンチ・ゴミばこ
+        const key = pos.x + ',' + pos.y, si = signTiles[key]; let place = 'まちの みち';
+        if (si !== undefined) { const f = (FOODS[si] || PLACES[si]); if (f) place = f.emoji + ' ' + f.name; }
+        else if (trashTiles[key]) place = '🗑️ ゴミばこの ところ'; else if (benches.includes(key)) place = '🪑 ベンチの ところ';
+        c.font = '54px serif'; c.fillText(si !== undefined ? ((FOODS[si] || PLACES[si] || {}).emoji || '🏪') : '🏙️', W * 0.2, H * 0.58); c.fillText('🏬', W * 0.5, H * 0.56); c.fillText('🏠', W * 0.78, H * 0.58);
+        if (night) { c.fillStyle = 'rgba(255,235,59,.18)'; c.fillRect(0, 0, W, H); c.font = '28px serif'; c.fillText('💡', W * 0.35, H * 0.5); c.fillText('🎉', W * 0.6, H * 0.4); }
+        // ちかくの ひと・どうぶつ
+        const near = npcs.filter(p => Math.abs(p.x - pos.x) <= 2 && Math.abs(p.y - pos.y) <= 2).slice(0, 4);
+        c.font = '40px serif'; near.forEach((p, i) => { const t = (p.el.textContent || '').trim(); c.fillText(t && t.length <= 4 ? t : (p.sit ? '🧑' : '🚶'), W * (0.18 + i * 0.2), H * 0.86); });
+        // じぶん
+        c.font = '58px serif'; c.fillText(hurt ? '🤕' : '🧒', W * 0.5, H * 0.9);
+        const held = localStorage.getItem('soutaHeldPrize'); if (held) { c.font = '30px serif'; c.fillText(held.split(' ')[0], W * 0.62, H * 0.9); }
+        if (pet) { c.font = '38px serif'; c.fillText(pet, W * 0.36, H * 0.92); }
+        const h = Math.floor(gameMin / 60) % 24, m = Math.floor(gameMin % 60);
+        c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, H - 24, W, 24); c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.textAlign = 'left'; c.fillText(`${place}`, 6, H - 8); c.textAlign = 'right'; c.fillText(`${h}:${String(m).padStart(2, '0')}`, W - 6, H - 8);
+        return place;
+      }
+      function mkCanvas() { const cv = document.createElement('canvas'); cv.width = 280; cv.height = 200; cv.style.cssText = 'width:100%;border-radius:10px;border:3px solid #fff;display:block;background:#000'; return cv; }
+      function camera() {
+        const pm = o.querySelector('#pm'); pm.innerHTML = '<div style="font-weight:bold;margin-bottom:4px">📷 カメラ</div>';
+        const cv = mkCanvas(); pm.appendChild(cv); let place = shoot(cv);
+        const iv2 = setInterval(() => { if (document.body.contains(cv)) place = shoot(cv); else clearInterval(iv2); }, 700);
+        const b = document.createElement('button'); b.textContent = '📸 とる！'; b.style.cssText = BS + 'background:#e53935;box-shadow:0 3px 0 #b71c1c;margin-top:6px'; pm.appendChild(b);
+        const msg = document.createElement('div'); msg.style.cssText = 'margin-top:4px;font-size:.8rem'; pm.appendChild(msg);
+        b.onclick = () => {
+          place = shoot(cv); const fl = document.createElement('div'); fl.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:2000;opacity:.9;pointer-events:none;transition:opacity .4s'; document.body.appendChild(fl); setTimeout(() => { fl.style.opacity = '0'; setTimeout(() => fl.remove(), 450); }, 60);
+          try { const a = photos(); a.push({ d: cv.toDataURL('image/jpeg', 0.7), p: place, t: o.querySelector('#pt').textContent }); const ok = savePhotos(a.slice(-12)); msg.textContent = ok ? '✅ しゃしんを とったよ！ ギャラリーで みられるよ（12まいまで）' : '⚠️ ほぞんできなかったよ'; } catch (e) { msg.textContent = '⚠️ ほぞんできなかったよ'; }
+        };
+      }
+      function gallery(sel) {
+        const pm = o.querySelector('#pm'); const a = photos(); pm.innerHTML = `<div style="font-weight:bold;margin-bottom:4px">🖼️ ギャラリー（${a.length}まい）</div>`;
+        if (sel !== undefined && a[sel]) {
+          const im = document.createElement('img'); im.src = a[sel].d; im.style.cssText = 'width:100%;border-radius:10px;border:3px solid #fff;display:block'; pm.appendChild(im);
+          const cap = document.createElement('div'); cap.style.cssText = 'font-size:.8rem;margin:4px 0'; cap.textContent = `${a[sel].p}　${a[sel].t}`; pm.appendChild(cap);
+          const bk = document.createElement('button'); bk.textContent = '◀ もどる'; bk.style.cssText = BS + 'background:#607d8b;box-shadow:0 3px 0 #37474f'; bk.onclick = () => gallery(); pm.appendChild(bk);
+          const dl = document.createElement('button'); dl.textContent = '🗑️ けす'; dl.style.cssText = BS + 'background:#e53935;box-shadow:0 3px 0 #b71c1c'; dl.onclick = () => { a.splice(sel, 1); savePhotos(a); gallery(); }; pm.appendChild(dl);
+          return;
+        }
+        if (!a.length) { pm.innerHTML += 'まだ しゃしんが ないよ。カメラで とってみよう！'; return; }
+        const g = document.createElement('div'); g.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:4px'; pm.appendChild(g);
+        a.forEach((p, i) => { const im = document.createElement('img'); im.src = p.d; im.style.cssText = 'width:100%;border-radius:6px;cursor:pointer;display:block'; im.onclick = () => gallery(i); g.appendChild(im); });
+      }
       APPS.forEach(([e, n, f]) => { const b = document.createElement('button'); b.innerHTML = `<div style="font-size:1.9rem">${e}</div><div style="font-size:.7rem;font-weight:bold">${n}</div>`; b.style.cssText = 'border:none;background:rgba(255,255,255,.22);color:#fff;border-radius:14px;padding:8px 2px;cursor:pointer'; b.onclick = f; o.querySelector('#pa').appendChild(b); });
       show('アプリを タップしてね 👆');
     }
