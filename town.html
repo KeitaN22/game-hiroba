@@ -496,16 +496,21 @@
     let facing = 'down';
 
     // ---- どうろ・くるま・しんごう ----
-    let phase = 'cars', phaseLeft = 9; // 'cars' = くるまが あおで すすむ / 'ped' = くるまが あかで とまる（あるく ひとが あお）
+    // しんごう（ひとから みた いろ）：'ped' = あお（ひとが わたる・くるまは とまる）→ 'yellow' = きいろ（くるまが ひとが わたってないか かくにん）→ 'cars' = あか（ひとは とまる・くるまが すすむ）
+    let phase = 'ped', phaseLeft = 14;
     const roadEls = [], cars = [];
     const CAR_COLORS = ['#e53935', '#1e88e5', '#fdd835', '#43a047', '#fb8c00', '#8e24aa', '#eceff1', '#00acc1'];
     const carHTML = (c) => `<div style="position:absolute;left:0;top:8px;width:64px;height:20px;background:${c};border-radius:8px 10px 6px 6px;box-shadow:0 3px 0 rgba(0,0,0,.35)"></div><div style="position:absolute;left:14px;top:0;width:34px;height:14px;background:${c};border-radius:8px 8px 0 0;filter:brightness(.9)"></div><div style="position:absolute;left:18px;top:3px;width:12px;height:9px;background:#b3e5fc;border-radius:3px"></div><div style="position:absolute;left:32px;top:3px;width:12px;height:9px;background:#b3e5fc;border-radius:3px"></div><div style="position:absolute;left:8px;top:22px;width:13px;height:13px;background:#212121;border-radius:50%;border:2px solid #9e9e9e;box-sizing:border-box"></div><div style="position:absolute;left:43px;top:22px;width:13px;height:13px;background:#212121;border-radius:50%;border:2px solid #9e9e9e;box-sizing:border-box"></div><div style="position:absolute;right:0;top:12px;width:5px;height:6px;background:#fff59d;border-radius:2px;box-shadow:0 0 8px 3px rgba(255,245,157,.8)"></div>`;
-    const LANE = [{ dir: 1, top: 14 }, { dir: -1, top: 52 }], CW = 64, LEN = COLS * T + 220;
+    const LANE = [{ dir: 1, top: 12 }, { dir: -1, top: 50 }], CW = 64, LEN = COLS * T + 220;
+    // ガードレール（おうだんほどうの ところは あけておく）
+    const railSeg = (ry, top, a, b) => { if (b - a < 8) return; const g = document.createElement('div'); g.style.cssText = `position:absolute;left:${a}px;top:${ry * T + top}px;width:${b - a}px;height:9px;z-index:3;pointer-events:none;background:linear-gradient(#eceff1 0 35%,#90a4ae 35% 55%,#eceff1 55%);border-radius:3px;box-shadow:0 2px 0 rgba(0,0,0,.35);`; g.innerHTML = `<div style="position:absolute;inset:0 0 -6px 0;background:repeating-linear-gradient(90deg,#607d8b 0 4px,transparent 4px 32px);top:6px"></div>`; world.appendChild(g); };
+    const railXs = [0]; CROSS.forEach(cx => { railXs.push(cx * T - 6, (cx + 1) * T + 6); }); railXs.push(COLS * T);
     ROADS.forEach((ry, ri) => {
       const r = document.createElement('div');
       r.style.cssText = `position:absolute;left:0;top:${ry * T}px;width:${COLS * T}px;height:${T}px;background:#455a64;z-index:1;border-top:4px solid #fafafa;border-bottom:4px solid #fafafa;box-sizing:border-box;pointer-events:none`;
       r.innerHTML = `<div style="position:absolute;left:0;right:0;top:${T / 2 - 3}px;height:4px;background:repeating-linear-gradient(90deg,#ffd54f 0 24px,transparent 24px 44px)"></div>`;
       world.appendChild(r);
+      for (let k = 0; k < railXs.length; k += 2) { railSeg(ry, 5, railXs[k], railXs[k + 1]); railSeg(ry, T - 14, railXs[k], railXs[k + 1]); }
       CROSS.forEach(cx => {
         const z = document.createElement('div');
         z.style.cssText = `position:absolute;left:${cx * T + 6}px;top:${ry * T}px;width:${T - 12}px;height:${T}px;z-index:1;background:repeating-linear-gradient(90deg,#fff 0 9px,transparent 9px 19px);opacity:.92;pointer-events:none`;
@@ -529,8 +534,9 @@
       } });
     });
     function updateSignals() {
-      document.querySelectorAll('.carsig').forEach(s => { const l = s.children; l[0].style.background = phase === 'ped' ? '#ff1744' : '#444'; l[1].style.background = phase === 'cars' && phaseLeft <= 2 ? '#ffea00' : '#444'; l[2].style.background = phase === 'cars' && phaseLeft > 2 ? '#00e676' : '#444'; });
-      document.querySelectorAll('.pedsig').forEach(p => { p.textContent = phase === 'ped' ? '🚶' : '✋'; p.style.background = phase === 'ped' ? '#00c853' : '#d50000'; });
+      // ひとから みた しんごう：うえから あか・きいろ・あお
+      document.querySelectorAll('.carsig').forEach(s => { const l = s.children; l[0].style.background = phase === 'cars' ? '#ff1744' : '#444'; l[1].style.background = phase === 'yellow' ? '#ffea00' : '#444'; l[2].style.background = phase === 'ped' ? '#00e676' : '#444'; });
+      document.querySelectorAll('.pedsig').forEach(p => { p.textContent = phase === 'ped' ? '🚶' : (phase === 'yellow' ? '⚠️' : '✋'); p.style.background = phase === 'ped' ? '#00c853' : (phase === 'yellow' ? '#ff9100' : '#d50000'); });
     }
     const onRoad = () => ROADS.includes(pos.y);
     function carInZone(ry, cx) { return cars.some(c => c.ry === ry && c.x < (cx + 1) * T + 6 && c.x + CW > cx * T - 6 && c.x + CW > 0 && c.x < COLS * T); }
@@ -540,12 +546,13 @@
       const now = performance.now(), dt = Math.min(0.1, (now - lastCarT) / 1000); lastCarT = now;
       phaseLeft -= dt;
       if (phaseLeft <= 0) {
-        if (phase === 'cars') { phase = 'ped'; phaseLeft = 9; say('🚦 しんごうが あかに なったよ。おうだんほどうを わたれるよ'); }
-        else if (!onRoad()) { phase = 'cars'; phaseLeft = 9; }
-        else phaseLeft = 1; // じぶんが どうろに いる あいだは くるまを とめたまま
+        if (phase === 'cars') { phase = 'ped'; phaseLeft = 14; say('🟢 あおに なったよ！ おうだんほどうを わたれるよ'); }
+        else if (phase === 'ped') { phase = 'yellow'; phaseLeft = 3; say('🟡 きいろだよ。くるまが ひとを かくにんしているよ'); }
+        else if (!onRoad()) { phase = 'cars'; phaseLeft = 9; say('🔴 あかだよ。ひとは とまってね。くるまが すすむよ'); }
+        else phaseLeft = 1; // じぶんが どうろに いる あいだは くるまを とめたまま（きいろの まま まつ）
         updateSignals();
-      } else if (phase === 'cars' && phaseLeft <= 2 && phaseLeft + dt > 2) updateSignals();
-      const red = phase === 'ped';
+      }
+      const red = phase !== 'cars'; // あお・きいろの あいだ、くるまは せんの まえで とまる
       const byLane = {}; cars.forEach(c => { (byLane[c.lane] = byLane[c.lane] || []).push(c); });
       Object.values(byLane).forEach(list => {
         const d = list[0].dir; list.sort((a, b) => d * (b.x - a.x)); // さきに いる くるまが さき
@@ -563,10 +570,21 @@
         });
       });
     }, 40);
+    // ひこうき（そらを とぶ。かげも うつる）
+    function flyPlane() {
+      const dir = Math.random() < 0.5 ? 1 : -1, y = Math.max(40, Math.min(ROWS * T - 60, pos.y * T + (Math.random() - 0.5) * 380)), W = COLS * T + 160;
+      const el = document.createElement('div'); el.style.cssText = `position:absolute;left:0;top:${y}px;z-index:8;pointer-events:none;width:60px;height:60px`;
+      el.innerHTML = `<div style="position:absolute;left:6px;top:46px;font-size:2.4rem;filter:brightness(0) blur(3px);opacity:.25;transform:rotate(${dir > 0 ? 45 : -135}deg)">✈️</div><div style="position:absolute;left:0;top:0;font-size:2.8rem;transform:rotate(${dir > 0 ? 45 : -135}deg);filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))">✈️</div>`;
+      world.appendChild(el);
+      const t0 = performance.now(), sp = 230 + Math.random() * 60;
+      (function mv() { const x = (performance.now() - t0) / 1000 * sp; if (x > W) { el.remove(); return; } el.style.transform = `translateX(${dir > 0 ? x - 80 : COLS * T + 80 - x}px)`; requestAnimationFrame(mv); })();
+    }
+    setInterval(() => { if (!document.hidden && Math.random() < 0.7) flyPlane(); }, 9000);
+    setTimeout(flyPlane, 2500);
     let lastCrossSay = 0;
     function canCross(ny, nx) {
       const sy = (t) => { if (Date.now() - lastCrossSay > 1800) { lastCrossSay = Date.now(); say(t); } };
-      if (phase !== 'ped') { sy('🚥 しんごうが あかに なるまで まってね。くるまが くるよ！'); return false; }
+      if (phase !== 'ped') { sy(phase === 'yellow' ? '🟡 きいろだよ。まってね' : '🔴 あかだよ。あおに なるまで まってね。くるまが くるよ！'); return false; }
       if (carInZone(ny, nx)) { sy('🚗 くるまが とおっているよ。まってね'); return false; }
       return true;
     }
