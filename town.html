@@ -501,6 +501,17 @@
     const roadEls = [], cars = [];
     const CAR_COLORS = ['#e53935', '#1e88e5', '#fdd835', '#43a047', '#fb8c00', '#8e24aa', '#eceff1', '#00acc1'];
     const carHTML = (c) => `<div style="position:absolute;left:0;top:8px;width:64px;height:20px;background:${c};border-radius:8px 10px 6px 6px;box-shadow:0 3px 0 rgba(0,0,0,.35)"></div><div style="position:absolute;left:14px;top:0;width:34px;height:14px;background:${c};border-radius:8px 8px 0 0;filter:brightness(.9)"></div><div style="position:absolute;left:18px;top:3px;width:12px;height:9px;background:#b3e5fc;border-radius:3px"></div><div style="position:absolute;left:32px;top:3px;width:12px;height:9px;background:#b3e5fc;border-radius:3px"></div><div style="position:absolute;left:8px;top:22px;width:13px;height:13px;background:#212121;border-radius:50%;border:2px solid #9e9e9e;box-sizing:border-box"></div><div style="position:absolute;left:43px;top:22px;width:13px;height:13px;background:#212121;border-radius:50%;border:2px solid #9e9e9e;box-sizing:border-box"></div><div style="position:absolute;right:0;top:12px;width:5px;height:6px;background:#fff59d;border-radius:2px;box-shadow:0 0 8px 3px rgba(255,245,157,.8)"></div>`;
+    // いろんな のりもの（みぎむきで かく。ひだりむきは ひっくりかえす）
+    const wheel = (l, s) => `<div style="position:absolute;left:${l}px;top:${36 - s}px;width:${s}px;height:${s}px;background:#212121;border-radius:50%;border:2px solid #9e9e9e;box-sizing:border-box"></div>`;
+    const head = (l, t, c) => `<div style="position:absolute;left:${l}px;top:${t}px;width:5px;height:6px;background:#fff59d;border-radius:2px;box-shadow:0 0 8px 3px rgba(255,245,157,.8)"></div>`;
+    const VEH = {
+      car: { w: 64, v: 100, html: (c) => carHTML(c) },
+      truck: { w: 112, v: 78, html: (c) => `<div style="position:absolute;left:0;top:0;width:72px;height:27px;background:#eceff1;border-radius:4px;box-shadow:0 3px 0 rgba(0,0,0,.35)"></div><div style="position:absolute;left:0;top:10px;width:72px;height:6px;background:${c}"></div><div style="position:absolute;left:74px;top:8px;width:36px;height:19px;background:${c};border-radius:6px 8px 3px 3px;box-shadow:0 3px 0 rgba(0,0,0,.35)"></div><div style="position:absolute;left:92px;top:11px;width:13px;height:9px;background:#b3e5fc;border-radius:3px"></div>${wheel(8, 14)}${wheel(26, 14)}${wheel(84, 14)}${head(107, 17)}` },
+      bike: { w: 46, v: 62, html: (c) => `${wheel(2, 17)}${wheel(27, 17)}<div style="position:absolute;left:10px;top:20px;width:22px;height:3px;background:${c};transform:rotate(-15deg);transform-origin:0 0"></div><div style="position:absolute;left:19px;top:11px;width:3px;height:12px;background:${c}"></div><div style="position:absolute;left:17px;top:6px;width:9px;height:7px;background:#37474f;border-radius:3px"></div><div style="position:absolute;left:19px;top:-6px;width:8px;height:12px;background:${c};border-radius:4px"></div><div style="position:absolute;left:18px;top:-14px;width:10px;height:10px;background:#ffcc99;border-radius:50%;border-top:4px solid #263238;box-sizing:border-box"></div>` },
+      moto: { w: 56, v: 150, html: (c) => `${wheel(2, 17)}${wheel(36, 17)}<div style="position:absolute;left:10px;top:12px;width:34px;height:12px;background:${c};border-radius:6px 8px 3px 3px;box-shadow:0 2px 0 rgba(0,0,0,.35)"></div><div style="position:absolute;left:14px;top:7px;width:16px;height:6px;background:#37474f;border-radius:3px"></div><div style="position:absolute;left:18px;top:-8px;width:10px;height:15px;background:#ff7043;border-radius:5px"></div><div style="position:absolute;left:17px;top:-17px;width:12px;height:11px;background:#fdd835;border-radius:50% 50% 40% 40%;border-bottom:3px solid #263238;box-sizing:border-box"></div>${head(51, 14)}` },
+      skate: { w: 36, v: 56, html: (c) => `<div style="position:absolute;left:2px;top:28px;width:32px;height:5px;background:${c};border-radius:3px"></div><div style="position:absolute;left:5px;top:32px;width:7px;height:7px;background:#212121;border-radius:50%"></div><div style="position:absolute;left:24px;top:32px;width:7px;height:7px;background:#212121;border-radius:50%"></div><div style="position:absolute;left:12px;top:8px;width:9px;height:20px;background:${c};border-radius:4px;filter:brightness(.9)"></div><div style="position:absolute;left:10px;top:-2px;width:12px;height:12px;background:#ffcc99;border-radius:50%;border-top:4px solid #5d4037;box-sizing:border-box"></div>` },
+    };
+    const VEH_ORDER = ['car', 'truck', 'bike', 'car', 'moto', 'skate', 'car', 'truck', 'bike', 'moto', 'car', 'skate'];
     const LANE = [{ dir: 1, top: 12 }, { dir: -1, top: 50 }], CW = 64, LEN = COLS * T + 220;
     // ガードレール（おうだんほどうの ところは あけておく）
     const railSeg = (ry, top, a, b) => { if (b - a < 8) return; const g = document.createElement('div'); g.style.cssText = `position:absolute;left:${a}px;top:${ry * T + top}px;width:${b - a}px;height:9px;z-index:3;pointer-events:none;background:linear-gradient(#eceff1 0 35%,#90a4ae 35% 55%,#eceff1 55%);border-radius:3px;box-shadow:0 2px 0 rgba(0,0,0,.35);`; g.innerHTML = `<div style="position:absolute;inset:0 0 -6px 0;background:repeating-linear-gradient(90deg,#607d8b 0 4px,transparent 4px 32px);top:6px"></div>`; world.appendChild(g); };
@@ -527,10 +538,11 @@
         });
       });
       LANE.forEach((ln, li) => { for (let k = 0; k < 4; k++) {
-        const el = document.createElement('div'); el.style.cssText = `position:absolute;left:0;top:${ry * T + ln.top}px;width:${CW}px;height:36px;z-index:4;pointer-events:none;${ln.dir < 0 ? 'transform-origin:0 0;' : ''}`;
-        el.innerHTML = carHTML(CAR_COLORS[(ri * 5 + li * 3 + k * 2) % CAR_COLORS.length]);
+        const type = VEH_ORDER[(ri * 4 + li * 6 + k * 5 + 1) % VEH_ORDER.length], vt = VEH[type], col = CAR_COLORS[(ri * 5 + li * 3 + k * 2) % CAR_COLORS.length];
+        const el = document.createElement('div'); el.style.cssText = `position:absolute;left:0;top:${ry * T + ln.top}px;width:${vt.w}px;height:36px;z-index:4;pointer-events:none;${ln.dir < 0 ? 'transform-origin:0 0;' : ''}`;
+        el.innerHTML = vt.html(col);
         world.appendChild(el);
-        cars.push({ el, ry, dir: ln.dir, lane: ri * 2 + li, x: -100 + k * (LEN / 4) + (ri * 37 + li * 90) % 120, v: 95 + ((k * 23 + ri * 11 + li * 7) % 35) });
+        cars.push({ el, ry, dir: ln.dir, lane: ri * 2 + li, w: vt.w, x: -100 + k * (LEN / 4) + (ri * 37 + li * 90) % 120, v: vt.v + ((k * 13 + ri * 7 + li * 5) % 15) });
       } });
     });
     function updateSignals() {
@@ -539,7 +551,7 @@
       document.querySelectorAll('.pedsig').forEach(p => { p.textContent = phase === 'ped' ? '🚶' : (phase === 'yellow' ? '⚠️' : '✋'); p.style.background = phase === 'ped' ? '#00c853' : (phase === 'yellow' ? '#ff9100' : '#d50000'); });
     }
     const onRoad = () => ROADS.includes(pos.y);
-    function carInZone(ry, cx) { return cars.some(c => c.ry === ry && c.x < (cx + 1) * T + 6 && c.x + CW > cx * T - 6 && c.x + CW > 0 && c.x < COLS * T); }
+    function carInZone(ry, cx) { return cars.some(c => c.ry === ry && c.x < (cx + 1) * T + 6 && c.x + c.w > cx * T - 6 && c.x + c.w > 0 && c.x < COLS * T); }
     updateSignals();
     let lastCarT = performance.now();
     setInterval(() => {
@@ -557,16 +569,16 @@
       Object.values(byLane).forEach(list => {
         const d = list[0].dir; list.sort((a, b) => d * (b.x - a.x)); // さきに いる くるまが さき
         list.forEach((c, i) => {
-          const adv = c.v * dt * d; let go = true; const lead = list[i - 1] || list[list.length - 1];
-          const nx = c.x + adv;
+          let go = true; const lead = list[i - 1] || list[list.length - 1]; let v = c.v;
+          if (lead !== c) { const gap = d > 0 ? (lead.x - (c.x + c.w)) : (c.x - (lead.x + lead.w)); const wrapGap = gap < 0 ? gap + LEN : gap; if (wrapGap < 14) go = false; else if (wrapGap < 70) v = Math.min(v, lead.v); } // まえの のりものに あわせて ゆっくり
+          const nx = c.x + v * dt * d;
           if (red) CROSS.forEach(cx => {
-            if (d > 0) { const f = c.x + CW, f2 = nx + CW, zl = cx * T - 8; if (f <= zl && f2 > zl - 4) go = false; }
+            if (d > 0) { const f = c.x + c.w, f2 = nx + c.w, zl = cx * T - 8; if (f <= zl && f2 > zl - 4) go = false; }
             else { const zr = (cx + 1) * T + 8; if (c.x >= zr && nx < zr + 4) go = false; }
           });
-          if (lead !== c) { const gap = d > 0 ? (lead.x - (c.x + CW)) : (c.x - (lead.x + CW)); const wrapGap = gap < 0 ? gap + LEN : gap; if (wrapGap < 16 + c.v * dt) go = false; }
           if (go) c.x = nx;
-          if (d > 0 && c.x > COLS * T + 100) c.x -= LEN; else if (d < 0 && c.x < -100 - CW) c.x += LEN;
-          c.el.style.transform = d > 0 ? `translateX(${c.x}px)` : `translateX(${c.x + CW}px) scaleX(-1)`;
+          if (d > 0 && c.x > COLS * T + 100) c.x -= LEN; else if (d < 0 && c.x < -100 - c.w) c.x += LEN;
+          c.el.style.transform = d > 0 ? `translateX(${c.x}px)` : `translateX(${c.x + c.w}px) scaleX(-1)`;
         });
       });
     }, 40);
