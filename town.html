@@ -117,8 +117,9 @@
       `<div style="${SB}background:#e53935;border:3px solid #fff;border-radius:6px;padding:3px 0;color:#fff"><div style="font-size:1rem;line-height:1">〒</div><div style="font-size:.6rem">ゆうびんきょく</div></div>${POLE}`,
       `<div style="${SB}background:linear-gradient(#f06292,#ad1457);border:3px solid #fff;border-radius:10px;padding:3px 0;color:#fff;box-shadow:0 0 0 3px #ad1457"><div style="font-size:.9rem;letter-spacing:2px">🏬 MALL</div><div style="font-size:.55rem">ショッピングモール</div></div>${POLE}`,
       `<div style="${SB}background:#fff8e1;border:3px solid #8d6e63;border-radius:6px;padding:3px 0;color:#5d4037;box-shadow:0 0 0 3px #e53935"><div style="font-size:1.1rem;line-height:1">🏠</div><div style="font-size:.65rem">ソウスケの おうち</div></div>${POLE}`,
+      `<div style="${SB}background:linear-gradient(135deg,#ff4081,#7c4dff);border:3px solid #ffeb3b;border-radius:12px;padding:3px 0;color:#fff;box-shadow:0 0 8px #ffeb3b"><div style="font-size:1rem;line-height:1">🎡🎢</div><div style="font-size:.6rem">ゆうえんち</div></div>${POLE}`,
     ];
-    const benches = [], signTiles = {}, trashTiles = {}; let houseDone = false;
+    const benches = [], signTiles = {}, trashTiles = {}; let houseDone = false, parkDone = false;
     // もちものの ごうけい（モールの もの + もちかえり + ゲーセンの もの）は 20こまで
     const totalItems = () => mbag.length + takeout.length + prizes.length;
     const MAXITEMS = 20;
@@ -447,11 +448,44 @@
       };
       draw();
     }
+    // ゆうえんち（ぜんぶの のりものが むりょう！ のったら かんそうを くろい じで かく）
+    const RIDES = [
+      { e: '🎠', n: 'メリーゴーランド', a: [{ transform: 'translate(-40px,0)' }, { transform: 'translate(0,-30px)' }, { transform: 'translate(40px,0)' }, { transform: 'translate(0,30px)' }, { transform: 'translate(-40px,0)' }], it: 3, d: 3600, t: ['おうまさんに のって ぐるぐる まわったよ。きらきらして きれいだった！', 'おんがくに あわせて うえ したに ゆれて たのしかった〜！', 'おひめさまに なった きぶんだったよ。'] },
+      { e: '🎡', n: 'かんらんしゃ', a: [{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], it: 2, d: 4200, t: ['てっぺんから まちが ぜんぶ みえたよ。ひとが ありんこみたいだった！', 'ゆっくり まわって きもちよかったな。', 'たかくて ちょっと どきどき したけど すてきだった。'] },
+      { e: '🎢', n: 'ジェットコースター', a: [{ transform: 'translate(-70px,40px) rotate(-10deg)' }, { transform: 'translate(-30px,-40px) rotate(-40deg)' }, { transform: 'translate(0,50px) rotate(60deg)' }, { transform: 'translate(40px,-30px) rotate(-30deg)' }, { transform: 'translate(75px,40px) rotate(10deg)' }], it: 1, d: 3000, t: ['きゃー！！ すっごく はやくて おなかが ふわっと したよ！', 'こわかったけど もういっかい のりたい！', 'さかさまに なって めが まわった〜！ たのしい！'] },
+      { e: '☕', n: 'コーヒーカップ', a: [{ transform: 'rotate(0) translateX(40px)' }, { transform: 'rotate(360deg) translateX(40px)' }], it: 2, d: 3600, t: ['ハンドルを ぐるぐる まわしたら めが まわったよ〜！', 'おともだちと くるくる まわって わらっちゃった。', 'ちょっと きもちわるく なったけど たのしかった！'] },
+      { e: '👻', n: 'おばけやしき', a: [{ opacity: 0.1 }, { opacity: 1, transform: 'scale(1.6)' }, { opacity: 0.1 }, { opacity: 1, transform: 'translateX(40px) scale(1.4)' }, { opacity: 0.1 }, { opacity: 1, transform: 'translateX(-40px) scale(1.6)' }], it: 1, d: 3000, t: ['くらくて ドキドキ！ おばけが でて びっくりしたよ〜！', 'こわくて めを つぶっちゃった。でも ちょっと たのしかった。', 'おばけは おもちゃみたいで あんまり こわく なかったよ！'] },
+      { e: '🚢', n: 'バイキング', a: [{ transform: 'rotate(-55deg)' }, { transform: 'rotate(55deg)' }], it: 3, d: 3600, t: ['おおきな ふねが ぶらんこみたいに ゆれて ふわっと したよ！', 'たかい ところで おなかが ひゅんって したよ〜！', 'まえに うしろに ゆれて さいこうだった！'], o: '50% 0%' },
+      { e: '🪂', n: 'フリーフォール', a: [{ transform: 'translateY(60px)' }, { transform: 'translateY(-60px)', offset: 0.6 }, { transform: 'translateY(60px)' }], it: 1, d: 3200, t: ['ゆっくり あがって、ストーンと おちて いきが とまりそう！', 'たかい ところから まちが みえたあと、いっきに おちたよ〜！', 'こわかった！ でも すごく たのしかった！'] },
+      { e: '🏎️', n: 'ゴーカート', a: [{ transform: 'translateX(-90px)' }, { transform: 'translateX(90px)' }], it: 2, d: 3000, t: ['じぶんで ハンドルを うごかして はしったよ！ すごく たのしい！', 'ブーン！ かーぶで すこし ぶつかりそうに なった。', 'うんてんが じょうずに なれた きがするよ！'] },
+      { e: '🤹', n: 'くうちゅうブランコ', a: [{ transform: 'rotate(0) translateX(55px)' }, { transform: 'rotate(360deg) translateX(55px)' }], it: 2, d: 3800, t: ['そらを とんでいる みたいに ぶんぶん まわったよ！', 'かぜが きもちよくて とりに なった きぶん！', 'ちょっと こわいけど さいこうの けしきだった。'] },
+      { e: '🚂', n: 'ゆうえんちの きしゃ', a: [{ transform: 'translateX(-100px)' }, { transform: 'translateX(100px)' }], it: 2, d: 3800, t: ['ポッポー！ ゆっくり ゆうえんちを ぐるっと まわったよ。', 'ならんでいる ひとに てを ふったよ。たのしかった！', 'きしゃの おとが ガタンゴトンって いい きもち。'] },
+      { e: '🛶', n: 'ボート', a: [{ transform: 'rotate(-12deg) translateX(-50px)' }, { transform: 'rotate(12deg) translateX(50px)' }], it: 3, d: 3600, t: ['いけの うえを ゆらゆら すすんだよ。すずしかった〜。', 'みずが きらきら して きれいだったよ。', 'ゆっくり できて のんびり たのしかった。'] },
+      { e: '🎪', n: 'サーカス', a: [{ transform: 'translateY(0) rotate(0)' }, { transform: 'translateY(-50px) rotate(180deg)' }, { transform: 'translateY(0) rotate(360deg)' }], it: 3, d: 3400, t: ['ピエロさんが くるくる とんで すごかった！ はくしゅ パチパチ！', 'ぼくも やってみたい！ って おもったよ。', 'おもしろくて わらいっぱなしだった！'] },
+    ];
+    let parkDiary = []; try { parkDiary = JSON.parse(localStorage.getItem('soutaTownParkDiary') || '[]'); } catch (e) {}
+    function openPark() {
+      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">🎡 ゆうえんち</div><div style="font-size:.85rem">ぜんぶ むりょう！ すきな のりものを えらんでね</div><div id="st" style="height:150px;border-radius:12px;margin:8px 0;overflow:hidden;position:relative;background:linear-gradient(#81d4fa 0 70%,#7cb342 70%);display:flex;align-items:center;justify-content:center"><div id="em" style="font-size:3.4rem">🎪</div></div><div id="m" style="${MSG}">のりたい ものを タップしてね！</div><div id="rl" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div><button id="bk" style="${BS}background:#607d8b;box-shadow:0 3px 0 #37474f;margin-top:8px">📖 かんそうノート</button><div id="nt" style="margin-top:6px"></div>`);
+      let busy = false; const stage = o.querySelector('#em');
+      const note = () => { const nt = o.querySelector('#nt'); nt.innerHTML = parkDiary.length ? `<div style="background:#fff;color:#000;border-radius:10px;padding:8px;text-align:left;font-size:.85rem;max-height:160px;overflow-y:auto">${parkDiary.slice().reverse().map(d => `<div style="margin-bottom:6px"><b>${d.e} ${d.n}</b>（${d.t}）<br>${d.s}</div>`).join('')}</div>` : '<div style="background:#fff;color:#000;border-radius:10px;padding:8px;font-size:.85rem">まだ かんそうは ないよ。のりものに のろう！</div>'; };
+      o.querySelector('#bk').onclick = note;
+      RIDES.forEach(r => { const b = document.createElement('button'); b.innerHTML = `<div style="font-size:1.6rem">${r.e}</div><div style="font-size:.62rem;font-weight:bold;line-height:1.1">${r.n}</div>`; b.style.cssText = 'border:none;background:#ff7043;color:#fff;border-radius:12px;padding:6px 2px;cursor:pointer;box-shadow:0 3px 0 #bf360c';
+        b.onclick = () => {
+          if (busy) return; busy = true; stage.textContent = r.e; stage.style.transformOrigin = r.o || '50% 50%'; o.querySelector('#m').textContent = `${r.e} ${r.n}に のっているよ！ わー！`;
+          const an = stage.animate(r.a, { duration: r.d / r.it, iterations: r.it, easing: 'ease-in-out', direction: 'normal' });
+          const fin = () => { busy = false; stage.style.transformOrigin = '50% 50%'; const s = r.t[Math.floor(Math.random() * r.t.length)], hh = Math.floor(gameMin / 60) % 24, mm = Math.floor(gameMin % 60);
+            parkDiary.push({ e: r.e, n: r.n, s, t: `${hh}:${String(mm).padStart(2, '0')}` }); parkDiary = parkDiary.slice(-30); localStorage.setItem('soutaTownParkDiary', JSON.stringify(parkDiary));
+            o.querySelector('#m').innerHTML = `<div style="color:#000">📝 かんそう：${s}</div>`; note(); };
+          let done = false; const once = () => { if (done) return; done = true; fin(); };
+          setTimeout(() => { try { an.cancel(); } catch (e) {} once(); }, r.d + 100); // アニメが うごかない ときでも かならず おわる
+        }; o.querySelector('#rl').appendChild(b); });
+      note();
+    }
     const PLACES = {
       0: { name: 'カラオケ', emoji: '🎤', btn: 'はいる', open: openKaraoke }, 2: { name: 'ゲームセンター', emoji: '🕹️', btn: 'はいる', open: openArcade },
       4: { name: 'スーパー銭湯', emoji: '♨️', btn: 'はいる', open: openOnsen }, 5: { name: 'ホテル', emoji: '🏨', btn: 'はいる', open: openHotel },
       6: { name: 'びょういん', emoji: '🏥', btn: 'はいる', open: openHospital }, 7: { name: 'ペットショップ', emoji: '🐾', btn: 'はいる', open: openPets },
-      10: { name: 'ゆうびんきょく', emoji: '〒', btn: 'はいる', open: openPost }, 11: { name: 'ショッピングモール', emoji: '🏬', btn: 'はいる', open: openMall }, 12: { name: 'ソウスケの おうち', emoji: '🏠', btn: 'はいる', open: openHome },
+      10: { name: 'ゆうびんきょく', emoji: '〒', btn: 'はいる', open: openPost }, 11: { name: 'ショッピングモール', emoji: '🏬', btn: 'はいる', open: openMall }, 12: { name: 'ソウスケの おうち', emoji: '🏠', btn: 'はいる', open: openHome }, 13: { name: 'ゆうえんち', emoji: '🎡', btn: 'はいる', open: openPark },
     };
     function foodHere() { const key = pos.x + ',' + pos.y; if (trashTiles[key]) return TRASH; const i = signTiles[key]; return i !== undefined ? (FOODS[i] || PLACES[i] || null) : null; }
     function openFood(f) {
@@ -480,7 +514,7 @@
       if (x % 2 === 0) deco(x, y, '', `<div class="pl" style="background:radial-gradient(circle, ${['rgba(255,60,160,.75)', 'rgba(0,229,255,.7)', 'rgba(255,235,59,.7)', 'rgba(118,255,3,.65)'][(x / 2 + y) % 4]} 0%, transparent 70%);margin-left:${T / 2 - 22 - 95 + 0}px;margin-top:-131px"></div>` + '<div style="position:absolute;right:10px;top:10px;width:5px;height:34px;background:#37474f;border-radius:2px"></div><div style="position:absolute;right:3px;top:2px;width:19px;height:19px;border-radius:50%;background:#fff176;box-shadow:0 0 16px 7px rgba(255,241,118,.65)"></div>');
       else {
         const k = decoK++;
-        if (k % 3 === 0) { let si = Math.floor(k / 3) % SIGNS.length; if (si === 12) { if (houseDone) si = 11; houseDone = true; } signTiles[x + ',' + y] = si; deco(x, y, '', `<div class="sg">${SIGNS[si]}</div>`); }
+        if (k % 3 === 0) { let si = Math.floor(k / 3) % SIGNS.length; if (si === 12) { if (houseDone) si = 11; houseDone = true; } else if (si === 13) { if (parkDone) si = 11; parkDone = true; } signTiles[x + ',' + y] = si; deco(x, y, '', `<div class="sg">${SIGNS[si]}</div>`); }
         else if (k % 3 === 1) { deco(x, y, '', BENCH); benches.push(x + ',' + y); }
         else { trashTiles[x + ',' + y] = true; deco(x, y, '', '<div style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:26px;height:36px"><div style="position:absolute;top:0;left:-3px;right:-3px;height:6px;background:#546e7a;border-radius:3px"></div><div style="position:absolute;top:6px;left:0;right:0;bottom:0;background:linear-gradient(90deg,#78909c,#b0bec5 40%,#78909c);border-radius:0 0 5px 5px"></div><div style="position:absolute;top:12px;left:5px;right:5px;bottom:4px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.25) 0 2px,transparent 2px 6px)"></div></div>'); }
       }
@@ -511,7 +545,8 @@
       moto: { w: 56, v: 150, html: (c) => `${wheel(2, 17)}${wheel(36, 17)}<div style="position:absolute;left:10px;top:12px;width:34px;height:12px;background:${c};border-radius:6px 8px 3px 3px;box-shadow:0 2px 0 rgba(0,0,0,.35)"></div><div style="position:absolute;left:14px;top:7px;width:16px;height:6px;background:#37474f;border-radius:3px"></div><div style="position:absolute;left:18px;top:-8px;width:10px;height:15px;background:#ff7043;border-radius:5px"></div><div style="position:absolute;left:17px;top:-17px;width:12px;height:11px;background:#fdd835;border-radius:50% 50% 40% 40%;border-bottom:3px solid #263238;box-sizing:border-box"></div>${head(51, 14)}` },
       skate: { w: 36, v: 56, html: (c) => `<div style="position:absolute;left:2px;top:28px;width:32px;height:5px;background:${c};border-radius:3px"></div><div style="position:absolute;left:5px;top:32px;width:7px;height:7px;background:#212121;border-radius:50%"></div><div style="position:absolute;left:24px;top:32px;width:7px;height:7px;background:#212121;border-radius:50%"></div><div style="position:absolute;left:12px;top:8px;width:9px;height:20px;background:${c};border-radius:4px;filter:brightness(.9)"></div><div style="position:absolute;left:10px;top:-2px;width:12px;height:12px;background:#ffcc99;border-radius:50%;border-top:4px solid #5d4037;box-sizing:border-box"></div>` },
     };
-    const VEH_ORDER = ['car', 'truck', 'bike', 'car', 'moto', 'skate', 'car', 'truck', 'bike', 'moto', 'car', 'skate'];
+    VEH.bus = { w: 132, v: 72, html: (c) => `<div style="position:absolute;left:0;top:0;width:130px;height:28px;background:${c === '#eceff1' ? '#43a047' : c};border-radius:7px 10px 4px 4px;box-shadow:0 3px 0 rgba(0,0,0,.35)"></div><div style="position:absolute;left:0;top:19px;width:130px;height:4px;background:#fff"></div>${[8, 28, 48, 68, 88].map(l => `<div style="position:absolute;left:${l}px;top:4px;width:16px;height:11px;background:#b3e5fc;border-radius:3px"></div>`).join('')}<div style="position:absolute;left:109px;top:4px;width:17px;height:20px;background:#b3e5fc;border-radius:3px"></div><div style="position:absolute;left:4px;top:-5px;width:22px;height:7px;background:#fff;border-radius:2px;font-size:6px;line-height:7px;text-align:center;color:#333">バス</div>${wheel(14, 14)}${wheel(95, 14)}${head(127, 16)}` };
+    const VEH_ORDER = ['car', 'truck', 'bike', 'bus', 'moto', 'skate', 'car', 'truck', 'bike', 'moto', 'bus', 'skate'];
     const LANE = [{ dir: 1, top: 12 }, { dir: -1, top: 50 }], CW = 64, LEN = COLS * T + 220;
     // ガードレール（おうだんほどうの ところは あけておく）
     const railSeg = (ry, top, a, b) => { if (b - a < 8) return; const g = document.createElement('div'); g.style.cssText = `position:absolute;left:${a}px;top:${ry * T + top}px;width:${b - a}px;height:9px;z-index:3;pointer-events:none;background:linear-gradient(#eceff1 0 35%,#90a4ae 35% 55%,#eceff1 55%);border-radius:3px;box-shadow:0 2px 0 rgba(0,0,0,.35);`; g.innerHTML = `<div style="position:absolute;inset:0 0 -6px 0;background:repeating-linear-gradient(90deg,#607d8b 0 4px,transparent 4px 32px);top:6px"></div>`; world.appendChild(g); };
