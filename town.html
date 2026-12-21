@@ -81,6 +81,7 @@
     const world = $('world'), view = $('view');
     const rowsG = Math.ceil(GAMES.length / PER_ROW);
     const ROWS = 2 * rowsG + 3;
+    const ROADS = [10, 22, 34].filter(y => y < ROWS - 1), CROSS = [2, 8]; // どうろの ぎょう と おうだんほどう（しろい せん）の れつ
     world.style.width = COLS * T + 'px'; world.style.height = ROWS * T + 'px';
 
     let bests = {}; try { bests = JSON.parse(localStorage.getItem('soutaGameBest') || '{}'); } catch (e) {}
@@ -475,7 +476,7 @@
     }
     let decoK = 0;
     for (let y = 0; y < ROWS; y += 2) for (let x = 0; x < COLS; x++) {
-      if (shops[x + ',' + y]) continue;
+      if (shops[x + ',' + y] || ROADS.includes(y)) continue;
       if (x % 2 === 0) deco(x, y, '', `<div class="pl" style="background:radial-gradient(circle, ${['rgba(255,60,160,.75)', 'rgba(0,229,255,.7)', 'rgba(255,235,59,.7)', 'rgba(118,255,3,.65)'][(x / 2 + y) % 4]} 0%, transparent 70%);margin-left:${T / 2 - 22 - 95 + 0}px;margin-top:-131px"></div>` + '<div style="position:absolute;right:10px;top:10px;width:5px;height:34px;background:#37474f;border-radius:2px"></div><div style="position:absolute;right:3px;top:2px;width:19px;height:19px;border-radius:50%;background:#fff176;box-shadow:0 0 16px 7px rgba(255,241,118,.65)"></div>');
       else {
         const k = decoK++;
@@ -491,8 +492,84 @@
     player.innerHTML = '';
     world.appendChild(player);
     let pos = { x: 5, y: 2 };
-    try { const p = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); if (p && p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < ROWS && !shops[p.x + ',' + p.y]) pos = p; } catch (e) {}
+    try { const p = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); if (p && p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < ROWS && !shops[p.x + ',' + p.y] && !ROADS.includes(p.y)) pos = p; } catch (e) {}
     let facing = 'down';
+
+    // ---- どうろ・くるま・しんごう ----
+    let phase = 'cars', phaseLeft = 9; // 'cars' = くるまが あおで すすむ / 'ped' = くるまが あかで とまる（あるく ひとが あお）
+    const roadEls = [], cars = [];
+    const CAR_COLORS = ['#e53935', '#1e88e5', '#fdd835', '#43a047', '#fb8c00', '#8e24aa', '#eceff1', '#00acc1'];
+    const carHTML = (c) => `<div style="position:absolute;left:0;top:8px;width:64px;height:20px;background:${c};border-radius:8px 10px 6px 6px;box-shadow:0 3px 0 rgba(0,0,0,.35)"></div><div style="position:absolute;left:14px;top:0;width:34px;height:14px;background:${c};border-radius:8px 8px 0 0;filter:brightness(.9)"></div><div style="position:absolute;left:18px;top:3px;width:12px;height:9px;background:#b3e5fc;border-radius:3px"></div><div style="position:absolute;left:32px;top:3px;width:12px;height:9px;background:#b3e5fc;border-radius:3px"></div><div style="position:absolute;left:8px;top:22px;width:13px;height:13px;background:#212121;border-radius:50%;border:2px solid #9e9e9e;box-sizing:border-box"></div><div style="position:absolute;left:43px;top:22px;width:13px;height:13px;background:#212121;border-radius:50%;border:2px solid #9e9e9e;box-sizing:border-box"></div><div style="position:absolute;right:0;top:12px;width:5px;height:6px;background:#fff59d;border-radius:2px;box-shadow:0 0 8px 3px rgba(255,245,157,.8)"></div>`;
+    const LANE = [{ dir: 1, top: 14 }, { dir: -1, top: 52 }], CW = 64, LEN = COLS * T + 220;
+    ROADS.forEach((ry, ri) => {
+      const r = document.createElement('div');
+      r.style.cssText = `position:absolute;left:0;top:${ry * T}px;width:${COLS * T}px;height:${T}px;background:#455a64;z-index:1;border-top:4px solid #fafafa;border-bottom:4px solid #fafafa;box-sizing:border-box;pointer-events:none`;
+      r.innerHTML = `<div style="position:absolute;left:0;right:0;top:${T / 2 - 3}px;height:4px;background:repeating-linear-gradient(90deg,#ffd54f 0 24px,transparent 24px 44px)"></div>`;
+      world.appendChild(r);
+      CROSS.forEach(cx => {
+        const z = document.createElement('div');
+        z.style.cssText = `position:absolute;left:${cx * T + 6}px;top:${ry * T}px;width:${T - 12}px;height:${T}px;z-index:1;background:repeating-linear-gradient(90deg,#fff 0 9px,transparent 9px 19px);opacity:.92;pointer-events:none`;
+        world.appendChild(z);
+        // くるま用 しんごう（うえと した）と、あるく ひと用 しんごう
+        [ry * T - 6, ry * T + T - 40].forEach(ty => {
+          const s = document.createElement('div'); s.className = 'carsig';
+          s.style.cssText = `position:absolute;left:${cx * T - 22}px;top:${ty}px;width:16px;height:46px;background:#263238;border-radius:6px;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:space-around;padding:3px 0;box-sizing:border-box;pointer-events:none`;
+          s.innerHTML = '<i style="width:10px;height:10px;border-radius:50%;background:#444"></i><i style="width:10px;height:10px;border-radius:50%;background:#444"></i><i style="width:10px;height:10px;border-radius:50%;background:#444"></i>';
+          world.appendChild(s);
+          const p = document.createElement('div'); p.className = 'pedsig';
+          p.style.cssText = `position:absolute;left:${(cx + 1) * T + 6}px;top:${ty + 8}px;width:26px;height:30px;background:#263238;border-radius:6px;z-index:6;font-size:1rem;line-height:30px;text-align:center;pointer-events:none`;
+          world.appendChild(p);
+        });
+      });
+      LANE.forEach((ln, li) => { for (let k = 0; k < 4; k++) {
+        const el = document.createElement('div'); el.style.cssText = `position:absolute;left:0;top:${ry * T + ln.top}px;width:${CW}px;height:36px;z-index:4;pointer-events:none;${ln.dir < 0 ? 'transform-origin:0 0;' : ''}`;
+        el.innerHTML = carHTML(CAR_COLORS[(ri * 5 + li * 3 + k * 2) % CAR_COLORS.length]);
+        world.appendChild(el);
+        cars.push({ el, ry, dir: ln.dir, lane: ri * 2 + li, x: -100 + k * (LEN / 4) + (ri * 37 + li * 90) % 120, v: 95 + ((k * 23 + ri * 11 + li * 7) % 35) });
+      } });
+    });
+    function updateSignals() {
+      document.querySelectorAll('.carsig').forEach(s => { const l = s.children; l[0].style.background = phase === 'ped' ? '#ff1744' : '#444'; l[1].style.background = phase === 'cars' && phaseLeft <= 2 ? '#ffea00' : '#444'; l[2].style.background = phase === 'cars' && phaseLeft > 2 ? '#00e676' : '#444'; });
+      document.querySelectorAll('.pedsig').forEach(p => { p.textContent = phase === 'ped' ? '🚶' : '✋'; p.style.background = phase === 'ped' ? '#00c853' : '#d50000'; });
+    }
+    const onRoad = () => ROADS.includes(pos.y);
+    function carInZone(ry, cx) { return cars.some(c => c.ry === ry && c.x < (cx + 1) * T + 6 && c.x + CW > cx * T - 6 && c.x + CW > 0 && c.x < COLS * T); }
+    updateSignals();
+    let lastCarT = performance.now();
+    setInterval(() => {
+      const now = performance.now(), dt = Math.min(0.1, (now - lastCarT) / 1000); lastCarT = now;
+      phaseLeft -= dt;
+      if (phaseLeft <= 0) {
+        if (phase === 'cars') { phase = 'ped'; phaseLeft = 9; say('🚦 しんごうが あかに なったよ。おうだんほどうを わたれるよ'); }
+        else if (!onRoad()) { phase = 'cars'; phaseLeft = 9; }
+        else phaseLeft = 1; // じぶんが どうろに いる あいだは くるまを とめたまま
+        updateSignals();
+      } else if (phase === 'cars' && phaseLeft <= 2 && phaseLeft + dt > 2) updateSignals();
+      const red = phase === 'ped';
+      const byLane = {}; cars.forEach(c => { (byLane[c.lane] = byLane[c.lane] || []).push(c); });
+      Object.values(byLane).forEach(list => {
+        const d = list[0].dir; list.sort((a, b) => d * (b.x - a.x)); // さきに いる くるまが さき
+        list.forEach((c, i) => {
+          const adv = c.v * dt * d; let go = true; const lead = list[i - 1] || list[list.length - 1];
+          const nx = c.x + adv;
+          if (red) CROSS.forEach(cx => {
+            if (d > 0) { const f = c.x + CW, f2 = nx + CW, zl = cx * T - 8; if (f <= zl && f2 > zl - 4) go = false; }
+            else { const zr = (cx + 1) * T + 8; if (c.x >= zr && nx < zr + 4) go = false; }
+          });
+          if (lead !== c) { const gap = d > 0 ? (lead.x - (c.x + CW)) : (c.x - (lead.x + CW)); const wrapGap = gap < 0 ? gap + LEN : gap; if (wrapGap < 16 + c.v * dt) go = false; }
+          if (go) c.x = nx;
+          if (d > 0 && c.x > COLS * T + 100) c.x -= LEN; else if (d < 0 && c.x < -100 - CW) c.x += LEN;
+          c.el.style.transform = d > 0 ? `translateX(${c.x}px)` : `translateX(${c.x + CW}px) scaleX(-1)`;
+        });
+      });
+    }, 40);
+    let lastCrossSay = 0;
+    function canCross(ny, nx) {
+      const sy = (t) => { if (Date.now() - lastCrossSay > 1800) { lastCrossSay = Date.now(); say(t); } };
+      if (phase !== 'ped') { sy('🚥 しんごうが あかに なるまで まってね。くるまが くるよ！'); return false; }
+      if (carInZone(ny, nx)) { sy('🚗 くるまが とおっているよ。まってね'); return false; }
+      return true;
+    }
 
     function refreshHud() {
       const s = Hero.stats(), h = s.hero;
@@ -535,6 +612,11 @@
       if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || shops[nx + ',' + ny]) {
         if (shops[nx + ',' + ny] && !hurt && Math.random() < 0.35) { setHurt(true); say('🤕 おみせに ごつん！ けがを しちゃった。びょういんで なおそう'); }
         updatePrompt(); return;
+      }
+      // どうろ：しろい せん（おうだんほどう）だけ あるける。あおの ときだけ わたれる
+      if (ROADS.includes(ny)) {
+        if (!CROSS.includes(nx)) { if (Date.now() - (step.sg || 0) > 1500) { step.sg = Date.now(); say('🚸 どうろは しろい せんの ところを わたろうね'); } return; }
+        if (pos.y !== ny && !canCross(ny, nx)) return;
       }
       // ひとには ぶつからない：すりぬけて とおれる
       lastPos = { x: pos.x, y: pos.y };
@@ -619,7 +701,7 @@
       </svg>`;
     }
     const occupied = (x, y) => (pos.x === x && pos.y === y) || npcs.some(n => n.x === x && n.y === y);
-    const free = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !shops[x + ',' + y] && !occupied(x, y);
+    const free = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !shops[x + ',' + y] && !ROADS.includes(y) && !occupied(x, y);
     for (let i = 0; i < 45; i++) {
       let x, y, tries = 0;
       do { x = Math.floor(Math.random() * COLS); y = Math.floor(Math.random() * ROWS); tries++; } while ((!free(x, y) || (Math.abs(x - pos.x) + Math.abs(y - pos.y) < 3)) && tries < 200);
