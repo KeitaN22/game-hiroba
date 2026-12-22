@@ -119,8 +119,9 @@
       `<div style="${SB}background:#fff8e1;border:3px solid #8d6e63;border-radius:6px;padding:3px 0;color:#5d4037;box-shadow:0 0 0 3px #e53935"><div style="font-size:1.1rem;line-height:1">🏠</div><div style="font-size:.65rem">ソウスケの おうち</div></div>${POLE}`,
       `<div style="${SB}background:linear-gradient(135deg,#ff4081,#7c4dff);border:3px solid #ffeb3b;border-radius:12px;padding:3px 0;color:#fff;box-shadow:0 0 8px #ffeb3b"><div style="font-size:1rem;line-height:1">🎡🎢</div><div style="font-size:.6rem">ゆうえんち</div></div>${POLE}`,
       `<div style="${SB}background:linear-gradient(#0277bd,#01579b);border:3px solid #fff;border-radius:6px;padding:3px 0;color:#fff"><div style="font-size:.95rem;line-height:1">✈️ AIRPORT</div><div style="font-size:.6rem">くうこう</div></div>${POLE}`,
+      `<div style="${SB}background:#1a1a1a;border:3px solid #ffca28;border-radius:6px;padding:3px 0;color:#ffca28;box-shadow:0 0 8px #ffca28"><div style="font-size:.85rem;letter-spacing:2px;line-height:1">🎬 CINEMA</div><div style="font-size:.6rem;color:#fff">えいがかん</div></div>${POLE}`,
     ];
-    const benches = [], signTiles = {}, trashTiles = {}; let houseDone = false, parkDone = false, airDone = false;
+    const benches = [], signTiles = {}, trashTiles = {}; let houseDone = false, parkDone = false, airDone = false, cineDone = false;
     // もちものの ごうけい（モールの もの + もちかえり + ゲーセンの もの）は 20こまで
     const totalItems = () => mbag.length + takeout.length + prizes.length;
     const MAXITEMS = 20;
@@ -524,11 +525,38 @@
         }; o.querySelector('#dl').appendChild(b); });
       notes();
     }
+    // えいがかん（ぜんぶ むりょう。みおわったら かんそうを くろい じで かく）
+    const MOVIES = [
+      { e: '🦖', n: 'きょうりゅうの ぼうけん', sc: [['🌋🦕🌴', 'むかしむかし、きょうりゅうの くにに ちいさな ティラノが いたよ。'], ['🦖💨🦕', 'ティラノは ともだちを さがして ぼうけんに でたよ！'], ['🌋🔥🦖😱', 'ところが かざんが ふんか！ みんな にげろ〜！'], ['🦖🦕🦕🎉', 'ティラノは みんなを たすけて ヒーローに なったよ。']], t: ['ティラノが かっこよかった！ ドキドキして さいごは ほっとしたよ。', 'かざんの ところが こわかったけど、ともだちを たすけて かんどうした。'] },
+      { e: '🚀', n: 'うちゅうたんけん', sc: [['🌍🚀✨', 'ロケットが ちきゅうから とびだしたよ！'], ['🌙🧑‍🚀🌙', 'つきに ついて うさぎを さがしたよ。'], ['☄️🚀😱', 'ひゃー！ いんせきが ちかづいてきた！'], ['🌍🚀🏠🎉', 'ぶじに ちきゅうに かえってきたよ。おかえり！']], t: ['うちゅうって ひろくて すてきだな。ぼくも ロケットに のりたい！', 'いんせきの ところが ハラハラした！ ぶじで よかった。'] },
+      { e: '🐱', n: 'ねこの ゆうびんやさん', sc: [['🐱📮✉️', 'ねこの ゆうびんやさんは ちいさな てがみを はこぶよ。'], ['🐱🚲💨🏘️', 'じてんしゃで まちじゅうを はしるよ！'], ['🌧️🐱☔😿', 'あめが ふってきた…。でも てがみは まもったよ。'], ['🐱✉️🏠😊', 'みんな てがみを うけとって にっこり！']], t: ['ねこが かわいくて ほっこりした。てがみを まもって えらい！', 'あめの なかでも がんばる ねこに ぼくも がんばろうって おもった。'] },
+      { e: '🦸', n: 'ヒーロー ぼうけん', sc: [['🏙️😈💥', 'まちに わるい やつが あらわれた！'], ['🦸💪✨', 'そこへ ヒーローが とうじょう！'], ['🦸⚡😈', 'ひっさつわざ！ ズバーン！'], ['🏙️🦸🎉', 'まちは へいわに なったよ。ありがとう ヒーロー！']], t: ['ヒーローが つよくて かっこよかった！ ぼくも なりたいな。', 'さいごの ひっさつわざが すごかった！ スカッとしたよ。'] },
+      { e: '👻', n: 'おばけの パーティー', sc: [['🌙🏚️👻', 'よるに ふるい やしきで おばけが あつまったよ。'], ['👻🎂🎈', 'きょうは おばけの たんじょうびパーティー！'], ['👻👻🎵💃', 'みんなで おどって うたって にぎやかだよ。'], ['🌅🏚️👻💤', 'あさに なって みんな ねむく なったよ。おやすみ。']], t: ['おばけが ぜんぜん こわくなくて たのしかった！', 'パーティーが にぎやかで みている ほうも ワクワクしたよ。'] },
+      { e: '🌊', n: 'うみの なかま', sc: [['🌊🐠🐟', 'あおい うみの なかで さかなたちが およいでいるよ。'], ['🐢🐙🦀', 'カメや タコや カニも あそびに きたよ。'], ['🦈😱🐠', 'わっ！ サメが きた！ みんな かくれろ〜！'], ['🐳🌈🐠🎉', 'おおきな クジラが たすけて くれたよ！']], t: ['うみの いきものが いっぱいで きれいだった。クジラが やさしかった！', 'サメの ところが ドキドキ！ でも みんな ぶじで よかったな。'] },
+    ];
+    let movieDiary = []; try { movieDiary = JSON.parse(localStorage.getItem('soutaTownMovies') || '[]'); } catch (e) {}
+    function openCinema() {
+      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">🎬 えいがかん</div><div style="font-size:.85rem">ぜんぶ むりょう！ みたい えいがを えらんでね</div><div id="sc" style="height:150px;border-radius:10px;margin:8px 0;background:#111;border:6px solid #5d4037;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px"><div id="em" style="font-size:2.6rem;line-height:1.1">🎬</div><div id="sb" style="font-size:.8rem;padding:0 8px">フィルムが はじまるよ</div></div><div style="font-size:1.4rem;letter-spacing:4px;opacity:.8">💺💺💺💺💺</div><div id="m" style="${MSG}">どの えいがを みる？ ポップコーン🍿も あるよ。</div><div id="ml" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px"></div><button id="pc" style="${BS}background:#fbc02d;box-shadow:0 3px 0 #f57f17;margin-top:6px">🍿 ポップコーンを たべる</button><button id="bk" style="${BS}background:#607d8b;box-shadow:0 3px 0 #37474f">📖 かんそうノート</button><div id="nt" style="margin-top:6px"></div>`);
+      let busy = false; const tmr = [];
+      o._stop = () => tmr.forEach(clearTimeout);
+      const note = () => { o.querySelector('#nt').innerHTML = movieDiary.length ? `<div style="background:#fff;color:#000;border-radius:10px;padding:8px;text-align:left;font-size:.85rem;max-height:160px;overflow-y:auto">${movieDiary.slice().reverse().map(d => `<div style="margin-bottom:6px"><b>${d.e} ${d.n}</b><br>${d.s}</div>`).join('')}</div>` : '<div style="background:#fff;color:#000;border-radius:10px;padding:8px;font-size:.85rem">まだ かんそうは ないよ。えいがを みよう！</div>'; };
+      o.querySelector('#bk').onclick = note;
+      o.querySelector('#pc').onclick = () => { o.querySelector('#m').textContent = '🍿 ポップコーンを もぐもぐ… あまくて おいしい〜！'; };
+      MOVIES.forEach(mv => { const b = document.createElement('button'); b.textContent = `${mv.e} ${mv.n}`; b.style.cssText = BS + 'background:#c62828;box-shadow:0 3px 0 #8e0000;margin:0;font-size:.8rem';
+        b.onclick = () => {
+          if (busy) return; busy = true; o.querySelector('#m').textContent = `🎬 「${mv.n}」が はじまったよ！`;
+          mv.sc.forEach((s, i) => tmr.push(setTimeout(() => { o.querySelector('#em').textContent = s[0]; o.querySelector('#sb').textContent = s[1]; }, i * 2200)));
+          tmr.push(setTimeout(() => { o.querySelector('#em').textContent = '🎬'; o.querySelector('#sb').textContent = 'おわり'; const s = mv.t[Math.floor(Math.random() * mv.t.length)];
+            movieDiary.push({ e: mv.e, n: mv.n, s }); movieDiary = movieDiary.slice(-30); localStorage.setItem('soutaTownMovies', JSON.stringify(movieDiary));
+            o.querySelector('#m').innerHTML = `<div style="color:#000">📝 かんそう：${s}</div>`; note(); busy = false; }, mv.sc.length * 2200));
+        }; o.querySelector('#ml').appendChild(b); });
+      note();
+    }
     const PLACES = {
       0: { name: 'カラオケ', emoji: '🎤', btn: 'はいる', open: openKaraoke }, 2: { name: 'ゲームセンター', emoji: '🕹️', btn: 'はいる', open: openArcade },
       4: { name: 'スーパー銭湯', emoji: '♨️', btn: 'はいる', open: openOnsen }, 5: { name: 'ホテル', emoji: '🏨', btn: 'はいる', open: openHotel },
       6: { name: 'びょういん', emoji: '🏥', btn: 'はいる', open: openHospital }, 7: { name: 'ペットショップ', emoji: '🐾', btn: 'はいる', open: openPets },
-      10: { name: 'ゆうびんきょく', emoji: '〒', btn: 'はいる', open: openPost }, 11: { name: 'ショッピングモール', emoji: '🏬', btn: 'はいる', open: openMall }, 12: { name: 'ソウスケの おうち', emoji: '🏠', btn: 'はいる', open: openHome }, 13: { name: 'ゆうえんち', emoji: '🎡', btn: 'はいる', open: openPark }, 14: { name: 'くうこう', emoji: '🛫', btn: 'はいる', open: openAirport },
+      10: { name: 'ゆうびんきょく', emoji: '〒', btn: 'はいる', open: openPost }, 11: { name: 'ショッピングモール', emoji: '🏬', btn: 'はいる', open: openMall }, 12: { name: 'ソウスケの おうち', emoji: '🏠', btn: 'はいる', open: openHome }, 13: { name: 'ゆうえんち', emoji: '🎡', btn: 'はいる', open: openPark }, 14: { name: 'くうこう', emoji: '🛫', btn: 'はいる', open: openAirport }, 15: { name: 'えいがかん', emoji: '🎬', btn: 'はいる', open: openCinema },
     };
     function foodHere() { const key = pos.x + ',' + pos.y; if (trashTiles[key]) return TRASH; const i = signTiles[key]; return i !== undefined ? (FOODS[i] || PLACES[i] || null) : null; }
     function openFood(f) {
@@ -557,7 +585,7 @@
       if (x % 2 === 0) deco(x, y, '', `<div class="pl" style="background:radial-gradient(circle, ${['rgba(255,60,160,.75)', 'rgba(0,229,255,.7)', 'rgba(255,235,59,.7)', 'rgba(118,255,3,.65)'][(x / 2 + y) % 4]} 0%, transparent 70%);margin-left:${T / 2 - 22 - 95 + 0}px;margin-top:-131px"></div>` + '<div style="position:absolute;right:10px;top:10px;width:5px;height:34px;background:#37474f;border-radius:2px"></div><div style="position:absolute;right:3px;top:2px;width:19px;height:19px;border-radius:50%;background:#fff176;box-shadow:0 0 16px 7px rgba(255,241,118,.65)"></div>');
       else {
         const k = decoK++;
-        if (k % 3 === 0) { let si = Math.floor(k / 3) % SIGNS.length; if (si === 12) { if (houseDone) si = 11; houseDone = true; } else if (si === 13) { if (parkDone) si = 11; parkDone = true; } else if (si === 14) { if (airDone) si = 11; airDone = true; } signTiles[x + ',' + y] = si; deco(x, y, '', `<div class="sg">${SIGNS[si]}</div>`); }
+        if (k % 3 === 0) { let si = Math.floor(k / 3) % SIGNS.length; if (si === 12) { if (houseDone) si = 11; houseDone = true; } else if (si === 13) { if (parkDone) si = 11; parkDone = true; } else if (si === 14) { if (airDone) si = 11; airDone = true; } else if (si === 15) { if (cineDone) si = 11; cineDone = true; } signTiles[x + ',' + y] = si; deco(x, y, '', `<div class="sg">${SIGNS[si]}</div>`); }
         else if (k % 3 === 1) { deco(x, y, '', BENCH); benches.push(x + ',' + y); }
         else { trashTiles[x + ',' + y] = true; deco(x, y, '', '<div style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:26px;height:36px"><div style="position:absolute;top:0;left:-3px;right:-3px;height:6px;background:#546e7a;border-radius:3px"></div><div style="position:absolute;top:6px;left:0;right:0;bottom:0;background:linear-gradient(90deg,#78909c,#b0bec5 40%,#78909c);border-radius:0 0 5px 5px"></div><div style="position:absolute;top:12px;left:5px;right:5px;bottom:4px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.25) 0 2px,transparent 2px 6px)"></div></div>'); }
       }
