@@ -118,8 +118,9 @@
       `<div style="${SB}background:linear-gradient(#f06292,#ad1457);border:3px solid #fff;border-radius:10px;padding:3px 0;color:#fff;box-shadow:0 0 0 3px #ad1457"><div style="font-size:.9rem;letter-spacing:2px">🏬 MALL</div><div style="font-size:.55rem">ショッピングモール</div></div>${POLE}`,
       `<div style="${SB}background:#fff8e1;border:3px solid #8d6e63;border-radius:6px;padding:3px 0;color:#5d4037;box-shadow:0 0 0 3px #e53935"><div style="font-size:1.1rem;line-height:1">🏠</div><div style="font-size:.65rem">ソウスケの おうち</div></div>${POLE}`,
       `<div style="${SB}background:linear-gradient(135deg,#ff4081,#7c4dff);border:3px solid #ffeb3b;border-radius:12px;padding:3px 0;color:#fff;box-shadow:0 0 8px #ffeb3b"><div style="font-size:1rem;line-height:1">🎡🎢</div><div style="font-size:.6rem">ゆうえんち</div></div>${POLE}`,
+      `<div style="${SB}background:linear-gradient(#0277bd,#01579b);border:3px solid #fff;border-radius:6px;padding:3px 0;color:#fff"><div style="font-size:.95rem;line-height:1">✈️ AIRPORT</div><div style="font-size:.6rem">くうこう</div></div>${POLE}`,
     ];
-    const benches = [], signTiles = {}, trashTiles = {}; let houseDone = false, parkDone = false;
+    const benches = [], signTiles = {}, trashTiles = {}; let houseDone = false, parkDone = false, airDone = false;
     // もちものの ごうけい（モールの もの + もちかえり + ゲーセンの もの）は 20こまで
     const totalItems = () => mbag.length + takeout.length + prizes.length;
     const MAXITEMS = 20;
@@ -481,11 +482,53 @@
         }; o.querySelector('#rl').appendChild(b); });
       note();
     }
+    // くうこう：ひこうきで りょこう（モールで かった ものも いっしょに いくよ）
+    const DEST = [
+      { e: '🗼', n: 'とうきょう', s: 'とうきょうタワーが すごく たかかった！ ひとも いっぱいで にぎやかだったよ。' },
+      { e: '🏝️', n: 'ハワイ', s: 'うみが あおくて きれいだった！ あったかくて きもちよかったよ。' },
+      { e: '🗽', n: 'アメリカ', s: 'じゆうの めがみが おおきくて びっくり！ ハンバーガーも おおきかったよ。' },
+      { e: '🐨', n: 'オーストラリア', s: 'コアラと カンガルーに あえたよ！ かわいかった〜！' },
+      { e: '🥐', n: 'フランス', s: 'エッフェルとうが きらきらして きれいだった。パンが おいしかったよ！' },
+      { e: '🐼', n: 'ちゅうごく', s: 'ほんものの パンダを みたよ！ ささを もぐもぐ たべていた。' },
+      { e: '🏔️', n: 'スイス', s: 'ゆきの やまが とっても きれいだった。くうきが おいしかったよ！' },
+      { e: '🛕', n: 'インド', s: 'おおきな きれいな たてものが あったよ。カレーが とっても おいしかった！' },
+    ];
+    const TRIP = {
+      'おにぎり': (d) => `ひこうきの なかで おにぎりを もぐもぐ。${d}で たべる ごはんも たのしみ！`,
+      'ジュース': (d) => `まどの そとを みながら ジュースを ごくごく。くもの うえは きれいだね。`,
+      'ヘッドホン': (d) => 'ヘッドホンで おんがくを きいて、ひこうきの なかも ごきげん♪',
+      'あたらしい くつ': (d) => `あたらしい くつで ${d}の まちを たくさん あるいたよ！ あしが かるい〜`,
+      'ゲーム': (d) => 'ひこうきの なかで ゲームを したよ。じかんが あっというまに すぎた！🎮',
+      'ぬいぐるみ': (d) => `ぬいぐるみを だっこして ひこうきに のったよ。${d}の けしきも いっしょに みたよ🧸`,
+      'リュック': (d) => `リュックに おみやげを いっぱい つめて かえってきたよ！`,
+      'うでどけい': (d) => 'うでどけいで じかんを みながら、ひこうきの ひるに ワクワクしたよ⌚',
+    };
+    let trips = []; try { trips = JSON.parse(localStorage.getItem('soutaTownTrips') || '[]'); } catch (e) {}
+    function openAirport() {
+      const o = modal(`<div style="font-size:1.2rem;font-weight:bold">🛫 くうこう</div><div style="font-size:.85rem">ひこうきで りょこうに いこう！ ぜんぶ むりょう。モールで かった ものも いっしょに いくよ</div><div id="st" style="height:150px;border-radius:12px;margin:8px 0;overflow:hidden;position:relative;background:linear-gradient(#4fc3f7 0 78%,#9e9e9e 78%)"><div id="pl" style="position:absolute;left:5%;top:60px;font-size:3.2rem;line-height:1;transform:rotate(45deg)">✈️</div><div style="position:absolute;left:12%;top:10px;font-size:1.6rem;opacity:.9">☁️</div><div style="position:absolute;left:62%;top:30px;font-size:1.6rem;opacity:.9">☁️</div></div><div id="m" style="${MSG}">どこに いく？ ばしょを えらんでね。もちものは ${mbag.length}こ ついてくるよ（${mbag.map(i => MALL_ITEMS[i].e).join(' ') || 'なし'}）</div><div id="dl" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px"></div><div id="nt" style="margin-top:8px"></div>`);
+      let busy = false; const plane = o.querySelector('#pl');
+      const notes = () => { o.querySelector('#nt').innerHTML = trips.length ? `<div style="background:#fff;color:#000;border-radius:10px;padding:8px;text-align:left;font-size:.8rem;max-height:140px;overflow-y:auto"><b>📖 りょこうの おもいで</b>${trips.slice().reverse().map(t => `<div style="margin-top:6px"><b>${t.e} ${t.n}</b><br>${t.s}</div>`).join('')}</div>` : ''; };
+      DEST.forEach(d => { const b = document.createElement('button'); b.innerHTML = `${d.e} ${d.n}`; b.style.cssText = BS + 'background:#0288d1;box-shadow:0 3px 0 #01579b;margin:0';
+        b.onclick = () => {
+          if (busy) return; busy = true; const items = mbag.slice(); o.querySelector('#m').textContent = `🛫 ${d.n}に しゅっぱつ！ ひこうきが とんでいるよ…`;
+          plane.animate([{ left: '2%', top: '95px' }, { left: '45%', top: '40px' }, { left: '85%', top: '-10px' }], { duration: 3200, easing: 'ease-in', fill: 'forwards' });
+          setTimeout(() => {
+            const lines = [], eaten = [];
+            items.forEach(i => { const it = MALL_ITEMS[i]; lines.push(`${it.e} ${(TRIP[it.n] || (() => it.use))(d.n)}`); if (it.eat) eaten.push(i); });
+            eaten.forEach(i => { const idx = mbag.indexOf(i); if (idx >= 0) { logUsed({ t: 'm', i }); mbag.splice(idx, 1); } });
+            localStorage.setItem('soutaTownBag', JSON.stringify(mbag));
+            const s = d.s + (lines.length ? ' ' + lines.join(' ') : ' （もちものが あれば いっしょに いけるよ）');
+            trips.push({ e: d.e, n: d.n, s }); trips = trips.slice(-10); localStorage.setItem('soutaTownTrips', JSON.stringify(trips));
+            o.querySelector('#m').innerHTML = `<div style="color:#000">${d.e} ${d.n}に ついたよ！<br>📝 ${s}<br>🛬 そして まちに かえってきたよ！</div>`; notes(); busy = false; plane.getAnimations().forEach(a => a.cancel());
+          }, 3400);
+        }; o.querySelector('#dl').appendChild(b); });
+      notes();
+    }
     const PLACES = {
       0: { name: 'カラオケ', emoji: '🎤', btn: 'はいる', open: openKaraoke }, 2: { name: 'ゲームセンター', emoji: '🕹️', btn: 'はいる', open: openArcade },
       4: { name: 'スーパー銭湯', emoji: '♨️', btn: 'はいる', open: openOnsen }, 5: { name: 'ホテル', emoji: '🏨', btn: 'はいる', open: openHotel },
       6: { name: 'びょういん', emoji: '🏥', btn: 'はいる', open: openHospital }, 7: { name: 'ペットショップ', emoji: '🐾', btn: 'はいる', open: openPets },
-      10: { name: 'ゆうびんきょく', emoji: '〒', btn: 'はいる', open: openPost }, 11: { name: 'ショッピングモール', emoji: '🏬', btn: 'はいる', open: openMall }, 12: { name: 'ソウスケの おうち', emoji: '🏠', btn: 'はいる', open: openHome }, 13: { name: 'ゆうえんち', emoji: '🎡', btn: 'はいる', open: openPark },
+      10: { name: 'ゆうびんきょく', emoji: '〒', btn: 'はいる', open: openPost }, 11: { name: 'ショッピングモール', emoji: '🏬', btn: 'はいる', open: openMall }, 12: { name: 'ソウスケの おうち', emoji: '🏠', btn: 'はいる', open: openHome }, 13: { name: 'ゆうえんち', emoji: '🎡', btn: 'はいる', open: openPark }, 14: { name: 'くうこう', emoji: '🛫', btn: 'はいる', open: openAirport },
     };
     function foodHere() { const key = pos.x + ',' + pos.y; if (trashTiles[key]) return TRASH; const i = signTiles[key]; return i !== undefined ? (FOODS[i] || PLACES[i] || null) : null; }
     function openFood(f) {
@@ -514,7 +557,7 @@
       if (x % 2 === 0) deco(x, y, '', `<div class="pl" style="background:radial-gradient(circle, ${['rgba(255,60,160,.75)', 'rgba(0,229,255,.7)', 'rgba(255,235,59,.7)', 'rgba(118,255,3,.65)'][(x / 2 + y) % 4]} 0%, transparent 70%);margin-left:${T / 2 - 22 - 95 + 0}px;margin-top:-131px"></div>` + '<div style="position:absolute;right:10px;top:10px;width:5px;height:34px;background:#37474f;border-radius:2px"></div><div style="position:absolute;right:3px;top:2px;width:19px;height:19px;border-radius:50%;background:#fff176;box-shadow:0 0 16px 7px rgba(255,241,118,.65)"></div>');
       else {
         const k = decoK++;
-        if (k % 3 === 0) { let si = Math.floor(k / 3) % SIGNS.length; if (si === 12) { if (houseDone) si = 11; houseDone = true; } else if (si === 13) { if (parkDone) si = 11; parkDone = true; } signTiles[x + ',' + y] = si; deco(x, y, '', `<div class="sg">${SIGNS[si]}</div>`); }
+        if (k % 3 === 0) { let si = Math.floor(k / 3) % SIGNS.length; if (si === 12) { if (houseDone) si = 11; houseDone = true; } else if (si === 13) { if (parkDone) si = 11; parkDone = true; } else if (si === 14) { if (airDone) si = 11; airDone = true; } signTiles[x + ',' + y] = si; deco(x, y, '', `<div class="sg">${SIGNS[si]}</div>`); }
         else if (k % 3 === 1) { deco(x, y, '', BENCH); benches.push(x + ',' + y); }
         else { trashTiles[x + ',' + y] = true; deco(x, y, '', '<div style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:26px;height:36px"><div style="position:absolute;top:0;left:-3px;right:-3px;height:6px;background:#546e7a;border-radius:3px"></div><div style="position:absolute;top:6px;left:0;right:0;bottom:0;background:linear-gradient(90deg,#78909c,#b0bec5 40%,#78909c);border-radius:0 0 5px 5px"></div><div style="position:absolute;top:12px;left:5px;right:5px;bottom:4px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.25) 0 2px,transparent 2px 6px)"></div></div>'); }
       }
