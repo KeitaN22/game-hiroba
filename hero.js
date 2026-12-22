@@ -108,7 +108,7 @@
     }
   }
 
-  function figure(sizePx) {
+  function figure(sizePx, sit) {
     css();
     const s = stats(), h = s.hero, w = s.worn;
     const u = 'f' + (++figId);
@@ -129,8 +129,10 @@
     // ---- あし ----
     const legX = [34, 46];
     legX.forEach((x, i) => {
-      g += `<rect x="${x}" y="98" width="11" height="54" rx="4.5" fill="${tL === 0 ? SKIN : grad(cL)}" stroke="${dark(tL === 0 ? SKIN : cL)}" stroke-width="0.8"/>`;
+      g += `<rect x="${x}" y="98" width="11" height="${sit ? 28 : 54}" rx="4.5" fill="${tL === 0 ? SKIN : grad(cL)}" stroke="${dark(tL === 0 ? SKIN : cL)}" stroke-width="0.8"/>`;
       if (tL === 0) g += `<rect x="${x - 0.5}" y="98" width="12" height="26" rx="4.5" fill="${grad(cL)}"/>`;               // みじかい ズボン
+      // すわっている とき：ひざから したを そとがわに まげる
+      if (sit) g += `<g transform="rotate(${i === 0 ? 16 : -16} ${x + 5.5} 122)"><rect x="${x}" y="120" width="11" height="32" rx="4.5" fill="${tL === 0 ? SKIN : grad(cL)}" stroke="${dark(tL === 0 ? SKIN : cL)}" stroke-width="0.8"/><circle cx="${x + 5.5}" cy="122" r="6" fill="${tL === 0 ? SKIN : grad(cL)}"/>`;
       if (tL === 2) g += `<circle cx="${x + 5.5}" cy="124" r="6" fill="${shade(cL, 30)}" stroke="${dark(cL)}" stroke-width="1"/>`;      // ひざあて
       if (tL === 4) g += `<polygon points="${x + 5.5},114 ${x + 2},124 ${x + 9},124" fill="#ffd54f" stroke="#a87c00" stroke-width="0.8"/>`; // ひざの とげ
       // くつ
@@ -139,6 +141,7 @@
       g += `<path d="M ${bx} 142 L ${bx + 14} 142 L ${bx + 14} 152 Q ${bx + 14} 156 ${bx + 10} 156 L ${bx + 2} 156 Q ${bx - 1} 156 ${bx - 1} 152 Z" fill="${grad(bootC)}" stroke="${dark(bootC)}" stroke-width="0.9"/>`;
       if (tL === 3) g += `<path d="M ${bx + (i === 0 ? 0 : 14)} 146 l ${i === 0 ? -7 : 7} -4 l 0 8 z" fill="#fff" stroke="#8ecbd6" stroke-width="0.8"/>`; // はね
       if (tL === 4) g += `<rect x="${bx}" y="142" width="14" height="3" fill="#ffd54f"/>`;
+      if (sit) g += '</g>';
     });
 
     // ---- くび ----
