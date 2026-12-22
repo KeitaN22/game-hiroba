@@ -628,12 +628,12 @@
     }, 40);
     // ひこうき（そらを とぶ。かげも うつる）
     function flyPlane() {
-      const dir = Math.random() < 0.5 ? 1 : -1, y = Math.max(40, Math.min(ROWS * T - 60, pos.y * T + (Math.random() - 0.5) * 380)), W = COLS * T + 160;
-      const el = document.createElement('div'); el.style.cssText = `position:absolute;left:0;top:${y}px;z-index:8;pointer-events:none;width:60px;height:60px`;
-      el.innerHTML = `<div style="position:absolute;left:6px;top:46px;font-size:2.4rem;filter:brightness(0) blur(3px);opacity:.25;transform:rotate(${dir > 0 ? 45 : -135}deg)">✈️</div><div style="position:absolute;left:0;top:0;font-size:2.8rem;transform:rotate(${dir > 0 ? 45 : -135}deg);filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))">✈️</div>`;
+      const dir = Math.random() < 0.5 ? 1 : -1, y = Math.max(40, Math.min(ROWS * T - 60, pos.y * T + (Math.random() - 0.5) * 380)), W = COLS * T + 360;
+      const el = document.createElement('div'); el.style.cssText = `position:absolute;left:0;top:${y - 70}px;z-index:8;pointer-events:none;width:150px;height:150px`;
+      el.innerHTML = `<div style="position:absolute;left:30px;top:150px;font-size:8rem;line-height:1;filter:brightness(0) blur(6px);opacity:.22;transform:rotate(${dir > 0 ? 45 : -135}deg)">✈️</div><div style="position:absolute;left:0;top:0;font-size:9rem;line-height:1;transform:rotate(${dir > 0 ? 45 : -135}deg);filter:drop-shadow(0 6px 4px rgba(0,0,0,.3))">✈️</div>`;
       world.appendChild(el);
       const t0 = performance.now(), sp = 230 + Math.random() * 60;
-      (function mv() { const x = (performance.now() - t0) / 1000 * sp; if (x > W) { el.remove(); return; } el.style.transform = `translateX(${dir > 0 ? x - 80 : COLS * T + 80 - x}px)`; requestAnimationFrame(mv); })();
+      (function mv() { const x = (performance.now() - t0) / 1000 * sp; if (x > W) { el.remove(); return; } el.style.transform = `translateX(${dir > 0 ? x - 200 : COLS * T + 200 - x}px)`; requestAnimationFrame(mv); })();
     }
     setInterval(() => { if (!document.hidden && Math.random() < 0.7) flyPlane(); }, 9000);
     setTimeout(flyPlane, 2500);
