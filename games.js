@@ -750,4 +750,12 @@ const GAMES = [
     path: 'games/drive-mall/index.html',
     desc: 'やじるしボタンで うんてんして、ショッピングモールで かいものしよう！',
   },
+  {
+    id: 'tennis',
+    title: 'そうすけの テニス',
+    emoji: '🎾',
+    color: '#43a047',
+    path: 'games/tennis/index.html',
+    desc: 'Tボタンで うって、スペースで ジャンプ！ ぼうしを かぶって テニスしょうぶ！',
+  },
 ];

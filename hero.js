@@ -43,7 +43,7 @@
     'chameleon': { min: 10 }, 'conbini-baito': { min: 3 }, 'country-quiz': { min: 3 }, 'dot-muncher': { min: 30 }, 'friend-collect': { min: 2 },
     'fruit-merge': { min: 50 }, 'grandma-escape': { min: 1 }, 'heist': { min: 100 }, 'hide-and-seek': { min: 1 }, 'home-life': { min: 1 },
     'janken-champ': { min: 2 }, 'marble-cup': { min: 10 }, 'pika-memory': { min: 3 }, 'pizza-delivery': { min: 50 }, 'restaurant': { min: 3 },
-    'sakana-tsuri': { min: 5 }, 'sansuu': { min: 3 }, 'santa-gift': { min: 10 }, 'sniper-target': { min: 3 }, 'snow-tower': { min: 4 }, 'tetris': { min: 200 }, 'frog-jump': { min: 8 }, 'tug-of-war': { min: 2 }, 'animal-race': { min: 2 }, 'elevator-monster': { min: 4 }, 'space-dodge': { min: 60 }, 'block-breaker': { min: 150 }, 'ghost-light': { min: 8 }, 'mama-juice': { min: 30 }, 'snake-apple': { min: 5 }, 'crossy-road': { min: 10 },
+    'sakana-tsuri': { min: 5 }, 'sansuu': { min: 3 }, 'santa-gift': { min: 10 }, 'sniper-target': { min: 3 }, 'snow-tower': { min: 4 }, 'tetris': { min: 200 }, 'frog-jump': { min: 8 }, 'tug-of-war': { min: 2 }, 'animal-race': { min: 2 }, 'elevator-monster': { min: 4 }, 'space-dodge': { min: 60 }, 'block-breaker': { min: 150 }, 'ghost-light': { min: 8 }, 'mama-juice': { min: 30 }, 'snake-apple': { min: 5 }, 'crossy-road': { min: 10 }, 'tennis': { min: 3 },
     'sousuke-level2': { min: 15 }, 'spider-patrol': { min: 3 }, 'steak-cut': { min: 120 }, 'sumo-battle': { min: 1 }, 'sushi-belt': { min: 5 },
     'tablet-smash': { min: 3 }, 'tidy-room': { min: 1 }, 'toilet-rush': { min: 2 }, 'tooth-brush': { min: 3 }, 'town-walk': { min: 1 },
     'whack-a-mole': { min: 5 }, 'who-is-this': { min: 3 }, 'would-you-rather': { min: 1 }, 'zombie': { min: 3 },
@@ -108,7 +108,7 @@
     }
   }
 
-  function figure(sizePx, sit) {
+  function figure(sizePx, sit, noWeapon) {
     css();
     const s = stats(), h = s.hero, w = s.worn;
     const u = 'f' + (++figId);
@@ -193,7 +193,7 @@
 
     // ---- みぎうで と ぶき（ぐりっぷを にぎる）----
     g += R.svg;
-    g += `<g transform="translate(73 98) rotate(12)">${weaponSvg(h.eq.weapon)}</g>`;
+    if (!noWeapon) g += `<g transform="translate(73 98) rotate(12)">${weaponSvg(h.eq.weapon)}</g>`;
     g += R.hand();
     // にぎった ゆび
     g += `<path d="M 69 96 Q 73 99 77 96" fill="none" stroke="${dark(tA === 0 ? SKIN : cA)}" stroke-width="1"/>`;
@@ -355,7 +355,7 @@
   }
 
   // ---- けいけんちの せつめい ----
-  const UNITS = { 'ai-quiz': 'もん', 'airplane-pack': 'こ', 'balloon-blow': 'ポイント', 'basketball': 'ゴール', 'block-craft': 'こ', 'body-maze': 'ステージ', 'bowling': 'ほん', 'boxing': 'びょう のこし', 'brazil-explore': 'おみせ', 'car-fix': 'ステージ', 'chameleon': 'びょう', 'conbini-baito': 'てん', 'country-quiz': 'もん', 'dot-muncher': 'てん', 'friend-collect': 'にん', 'fruit-merge': 'てん', 'grandma-escape': 'びょう のこし', 'heist': '円', 'hide-and-seek': 'かい たえる', 'home-life': 'こ', 'janken-champ': 'れんしょう', 'marble-cup': 'びょう', 'pika-memory': 'こ', 'pizza-delivery': 'm', 'restaurant': 'にん', 'sakana-tsuri': 'ポイント', 'sansuu': 'もん', 'santa-gift': 'ポイント', 'sniper-target': 'てん', 'snow-tower': 'だん', 'tetris': 'てん', 'frog-jump': 'かい', 'tug-of-war': 'かい', 'animal-race': 'かい', 'elevator-monster': 'かい', 'space-dodge': 'てん', 'block-breaker': 'てん', 'ghost-light': 'ひき', 'mama-juice': '%', 'snake-apple': 'こ', 'crossy-road': 'マス', 'sousuke-level2': 'びょう', 'spider-patrol': 'ひき', 'steak-cut': 'てん', 'sumo-battle': 'しょう', 'sushi-belt': 'ポイント', 'tablet-smash': 'だい', 'tidy-room': 'びょう のこし', 'toilet-rush': 'ステージ', 'tooth-brush': 'ほん', 'town-walk': 'まち', 'whack-a-mole': 'かい', 'who-is-this': 'もん', 'would-you-rather': 'ステージ', 'zombie': 'たい' };
+  const UNITS = { 'ai-quiz': 'もん', 'airplane-pack': 'こ', 'balloon-blow': 'ポイント', 'basketball': 'ゴール', 'block-craft': 'こ', 'body-maze': 'ステージ', 'bowling': 'ほん', 'boxing': 'びょう のこし', 'brazil-explore': 'おみせ', 'car-fix': 'ステージ', 'chameleon': 'びょう', 'conbini-baito': 'てん', 'country-quiz': 'もん', 'dot-muncher': 'てん', 'friend-collect': 'にん', 'fruit-merge': 'てん', 'grandma-escape': 'びょう のこし', 'heist': '円', 'hide-and-seek': 'かい たえる', 'home-life': 'こ', 'janken-champ': 'れんしょう', 'marble-cup': 'びょう', 'pika-memory': 'こ', 'pizza-delivery': 'm', 'restaurant': 'にん', 'sakana-tsuri': 'ポイント', 'sansuu': 'もん', 'santa-gift': 'ポイント', 'sniper-target': 'てん', 'snow-tower': 'だん', 'tetris': 'てん', 'frog-jump': 'かい', 'tennis': 'てん', 'tug-of-war': 'かい', 'animal-race': 'かい', 'elevator-monster': 'かい', 'space-dodge': 'てん', 'block-breaker': 'てん', 'ghost-light': 'ひき', 'mama-juice': '%', 'snake-apple': 'こ', 'crossy-road': 'マス', 'sousuke-level2': 'びょう', 'spider-patrol': 'ひき', 'steak-cut': 'てん', 'sumo-battle': 'しょう', 'sushi-belt': 'ポイント', 'tablet-smash': 'だい', 'tidy-room': 'びょう のこし', 'toilet-rush': 'ステージ', 'tooth-brush': 'ほん', 'town-walk': 'まち', 'whack-a-mole': 'かい', 'who-is-this': 'もん', 'would-you-rather': 'ステージ', 'zombie': 'たい' };
 
   function gameRule(gameId) {
     if (gameId === 'drive-mall') return '🚗 うんてんして かいものを する ゲームだよ。ここでは けいけんちは もらえないよ。';
