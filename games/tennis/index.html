@@ -53,6 +53,12 @@
         <button class="big-btn" data-d="1" style="background:#fb8c00;margin-top:8px">😤 つよい</button>
         <button class="big-btn" data-d="2" style="background:#d32f2f;margin-top:8px">👹 おに</button>
       </div>
+      <div class="overlay hide" id="rkOverlay" style="justify-content:flex-start;overflow:auto">
+        <h2>🏸 ラケットを えらぶ</h2>
+        <p id="rkMoney" style="margin:2px 0 6px"></p>
+        <div id="rkList" style="width:100%;display:flex;flex-direction:column;gap:6px"></div>
+        <button class="big-btn" id="rkClose" style="margin-top:10px">✅ とじる</button>
+      </div>
       <div class="overlay hide" id="endOverlay">
         <h2>🎾 ゲームセット！</h2>
         <p id="endText"></p>
@@ -62,7 +68,7 @@
     <div class="hint">← → : うごく　／　スペース : ジャンプ　／　T : うつ　／　H : ひっさつ（3かい つづけて うつと でるよ）</div>
     <div class="pad"><button id="bL">◀</button><button id="bR">▶</button><button id="bJ">⤴ ジャンプ</button><button id="bT" class="hit">🎾 うつ (T)</button><button id="bH">🔥 ひっさつ (H)</button>
     </div>
-    <div style="text-align:center;margin-top:10px"><button id="bD" style="font-size:1rem;font-weight:bold;padding:10px 18px;border:0;border-radius:14px;background:#fff;color:#1a3a5c;box-shadow:0 3px 0 #b0bec5;cursor:pointer">🤖 ＣＰＵの レベルを かえる（いま：ふつう）</button></div>
+    <div style="text-align:center;margin-top:10px"><button id="bD" style="font-size:1rem;font-weight:bold;padding:10px 18px;border:0;border-radius:14px;background:#fff;color:#1a3a5c;box-shadow:0 3px 0 #b0bec5;cursor:pointer">🤖 ＣＰＵの レベルを かえる（いま：ふつう）</button> <button id="bK" style="font-size:1rem;font-weight:bold;padding:10px 18px;border:0;border-radius:14px;background:#fff;color:#1a3a5c;box-shadow:0 3px 0 #b0bec5;cursor:pointer;margin-top:8px">🏸 ラケットを かえる</button></div>
   </div>
 
   <script src="../../audio.js?v=13"></script>
@@ -96,11 +102,29 @@
     // ---- じぶん（ソウスケの キャラ。ぼうしを かぶっているよ）----
     const PH = 94, PW = 51, SC = PH / 186; // figure(20) の おおきさ
     const player = mk(`width:${PW}px;height:${PH}px;z-index:4;`);
-    const racketHTML = (c) => `<div style="position:absolute;left:-2px;top:-8px;width:4px;height:26px;background:#5d4037;border-radius:2px"></div><div style="position:absolute;left:-11px;top:-44px;width:22px;height:36px;border:3px solid ${c};border-radius:50%;background:repeating-linear-gradient(90deg,rgba(255,255,255,.55) 0 1px,transparent 1px 4px),repeating-linear-gradient(0deg,rgba(255,255,255,.55) 0 1px,transparent 1px 4px);box-sizing:border-box"></div>`;
+    const racketHTML = (c, type) => {
+      const grip = `<div style="position:absolute;left:-2px;top:-8px;width:4px;height:26px;background:#5d4037;border-radius:2px"></div>`;
+      const mesh = `background:repeating-linear-gradient(90deg,rgba(255,255,255,.55) 0 1px,transparent 1px 4px),repeating-linear-gradient(0deg,rgba(255,255,255,.55) 0 1px,transparent 1px 4px)`;
+      if (type === 1) return grip + `<div style="position:absolute;left:-19px;top:-52px;font-size:38px;line-height:1;transform:rotate(-8deg)">🖐️</div>`;
+      if (type === 2) return grip + `<div class="flame" style="position:absolute;left:-12px;top:-45px;width:24px;height:38px;border:3px solid #ff6d00;border-radius:50%;background:radial-gradient(#ffeb3b,rgba(255,87,34,.55));box-shadow:0 0 10px #ff3d00,0 0 18px #ff9100;box-sizing:border-box"></div><div style="position:absolute;left:-12px;top:-66px;font-size:22px;line-height:1">🔥</div>`;
+      if (type === 3) return `<div style="position:absolute;left:-2px;top:-8px;width:4px;height:26px;background:linear-gradient(#e0f7fa,#26c6da);border-radius:2px"></div><div class="gem" style="position:absolute;left:-12px;top:-46px;width:24px;height:38px;border:3px solid #b2ebf2;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,rgba(128,222,234,.55));box-shadow:0 0 10px #18ffff,0 0 20px #80d8ff;box-sizing:border-box"></div><div style="position:absolute;left:-9px;top:-37px;font-size:18px;line-height:1">💎</div><div style="position:absolute;left:6px;top:-54px;font-size:12px">✨</div>`;
+      return grip + `<div style="position:absolute;left:-11px;top:-44px;width:22px;height:36px;border:3px solid ${c};border-radius:50%;${mesh};box-sizing:border-box"></div>`;
+    };
+    // ---- ラケット（じぶんだけ。ATMで ためた おかねで かえるよ）----
+    const RK = [
+      { n: 'ふつうの ラケット', icon: '🏸', p: 0, T: 0, hp: 1, d: 'いつもの ラケット' },
+      { n: '人の手の ラケット', icon: '🖐️', p: 100, T: 0.5, hp: 0.92, d: 'ひっさつと おなじ はやさで うてる！' },
+      { n: '燃える ラケット', icon: '🔥', p: 1000, T: 0.38, hp: 0.75, d: 'おにの ように はやい！ フラッシュ みたい！' },
+      { n: 'ダイヤの ラケット', icon: '💎', p: 5000, T: 0.26, hp: 0.5, d: 'フラッシュより くそくそ はやい！！' }];
+    const OWN_KEY = 'soutaTennisRackets', SEL_KEY = 'soutaTennisRacket', MONEY_KEY = 'soutaMoneyCount';
+    const getMoney = () => parseInt(localStorage.getItem(MONEY_KEY) || '0', 10);
+    let owned = []; try { owned = JSON.parse(localStorage.getItem(OWN_KEY) || '[]'); } catch (e) { owned = []; }
+    owned = [0, ...owned.filter(n => n > 0 && n < 4)];
+    let rk = parseInt(localStorage.getItem(SEL_KEY) || '0', 10); if (!owned.includes(rk)) rk = 0;
     let pRacket = null;
     function buildPlayer() {
       player.innerHTML = Hero.figure(20, false, true);
-      pRacket = document.createElement('div'); pRacket.style.cssText = `position:absolute;left:${73 * SC}px;top:${114 * SC}px;width:0;height:0;transform-origin:0 0;transform:rotate(18deg);z-index:5`; pRacket.innerHTML = racketHTML('#e53935'); player.appendChild(pRacket);
+      pRacket = document.createElement('div'); pRacket.style.cssText = `position:absolute;left:${73 * SC}px;top:${114 * SC}px;width:0;height:0;transform-origin:0 0;transform:rotate(18deg);z-index:5`; pRacket.innerHTML = racketHTML('#e53935', rk); player.appendChild(pRacket);
     }
     // ---- あいて（ＣＰＵ）：ぼうしを かぶった テニスの ひと ----
     const cpu = mk(`width:58px;height:94px;z-index:4;`);
@@ -181,14 +205,14 @@
         if (tn > 0 && tn < T) { const yn = y0 + vy * tn + 0.5 * GR * tn * tn; if (yn > G - NET_H - 12) clear = false; }
         if (clear || tries++ > 10) break; T += 0.07;
       }
-      ball.x = x0; ball.y = y0; ball.vx = vx; ball.vy = vy; ball.last = who; ball.cnt = 0; ball.live = true; ball.tried = false;
+      ball.x = x0; ball.y = y0; ball.vx = vx; ball.vy = vy; ball.last = who; ball.cnt = 0; ball.live = true; ball.tried = false; ball.hpMul = 1;
     }
     const sx = () => PW / 2;
     const pHand = () => ({ x: px + 24, y: G - jy - 66 });
     const cHand = () => ({ x: cx - 34, y: G - 68 });
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-    let combo = 0, diff = 0;
+    let combo = 0, diff = 0, paused = false;
     // sp0:さいしょの はやさ, spL:レベルごとの プラス, spM:さいだい, hp:かえす かくりつ, out:アウトの しやすさ, t:ボールの はやさ
     const DF = [
       { n: 'ふつう', sp0: 130, spL: 8, spM: 190, hp: 0.72, hpL: 0.01, out: 1.3, t: 1 },
@@ -214,8 +238,10 @@
       if (keys.R) { xt = xt + 45 + Math.random() * 35; if (xt > 440) T = Math.max(T, 0.8); }   // ふかく うつと アウトに なる ことも！
       else if (keys.L) { xt = 285 + Math.random() * 25; T = 1.0; } // みじかく
       if (special) { xt = 330 + Math.random() * 100; T = 0.5; }
-      launch(ball.x < NET_X ? Math.min(ball.x, 225) : 225, Math.min(ball.y, G - 50), xt, T, 'p');
-      ball.special = !!special;
+      else if (RK[rk].T) T = Math.min(T, RK[rk].T);   // ラケットで はやく なる
+      const fast = !special && rk >= 2;
+      launch(ball.x < NET_X ? Math.min(ball.x, 225) : 225, Math.min(ball.y, fast ? G - 95 : rk === 1 ? G - 60 : G - 50), xt, T, 'p');
+      ball.special = !!special; ball.hpMul = special ? 1 : RK[rk].hp;
       combo = special ? 0 : combo + 1; updateCombo();
       GameAudio.playClickTick(); say(special ? '🔥 ひっさつ！！' : jump ? '💥 スマッシュ！' : '', 600);
     }
@@ -247,6 +273,7 @@
 
     function tick() {
       const now = Date.now(), dt = Math.min(0.04, (now - last) / 1000); last = now;
+      if (paused) return;
       // じぶんの いどう
       if (state !== 'over') {
         const sp = 190; if (keys.L) px -= sp * dt; if (keys.R) px += sp * dt; px = Math.max(30, Math.min(215, px));
@@ -273,7 +300,7 @@
           cSwingT = 0.3; cSwingCD = 0.5;
           if (ball.special) { /* ひっさつは かえせない！ */ }
           else if (ball.tried) { /* この ボールは もう ミスした */ }
-          else { ball.tried = true; if (Math.random() < Math.min(0.98, DF[diff].hp + level * DF[diff].hpL)) cpuHit(); }
+          else { ball.tried = true; if (Math.random() < Math.min(0.98, DF[diff].hp + level * DF[diff].hpL) * (ball.hpMul || 1)) cpuHit(); }
         }
       }
       // しょうぶ
@@ -333,6 +360,27 @@
     const hold = (id, key) => { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[key] = true; }); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => { keys[key] = false; })); };
     hold('bL', 'L'); hold('bR', 'R'); hold('bT', 'T'); hold('bH', 'H');
     $('bJ').addEventListener('pointerdown', (e) => { e.preventDefault(); if (state !== 'over' && jy <= 0) jv = 520; });
+    // ---- ラケットや ----
+    function renderShop() {
+      $('rkMoney').textContent = `💰 いま もっている おかね：${getMoney()}円（ATMで ためよう）`;
+      $('rkList').innerHTML = '';
+      RK.forEach((r, i) => {
+        const has = owned.includes(i), on = rk === i;
+        const b = document.createElement('button'); b.className = 'big-btn';
+        b.style.cssText = `text-align:left;font-size:.95rem;padding:8px 12px;width:100%;${on ? 'background:#43a047' : has ? 'background:#1e88e5' : getMoney() >= r.p ? 'background:#fb8c00' : 'background:#78909c'}`;
+        b.innerHTML = `${r.icon} <b>${r.n}</b>　${on ? '✅ つかってる' : has ? 'えらぶ' : r.p + '円で かう'}<br><small>${r.d}</small>`;
+        b.addEventListener('click', () => {
+          if (!has) {
+            if (getMoney() < r.p) { $('rkMoney').textContent = `😢 おかねが たりないよ…（${r.p}円 ひつよう）`; return; }
+            localStorage.setItem(MONEY_KEY, String(getMoney() - r.p)); owned.push(i); localStorage.setItem(OWN_KEY, JSON.stringify(owned.filter(n => n > 0)));
+          }
+          rk = i; localStorage.setItem(SEL_KEY, String(rk)); if (pRacket) pRacket.innerHTML = racketHTML('#e53935', rk); renderShop();
+        });
+        $('rkList').appendChild(b);
+      });
+    }
+    $('bK').addEventListener('click', () => { paused = true; keys.L = keys.R = keys.T = keys.H = false; renderShop(); $('rkOverlay').classList.remove('hide'); $('bK').blur(); });
+    $('rkClose').addEventListener('click', () => { paused = false; last = Date.now(); $('rkOverlay').classList.add('hide'); });
     function setDiff(d) { diff = d; setCpuLook(d); $('bD').textContent = `🤖 ＣＰＵの レベルを かえる（いま：${DF[d].n}）`; }
     document.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { setDiff(+b.dataset.d); start(); }));
     $('bD').addEventListener('click', () => { setDiff((diff + 1) % 3); say(`ＣＰＵは「${DF[diff].n}」に なったよ`, 1500); $('bD').blur(); });
