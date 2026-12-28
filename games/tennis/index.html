@@ -215,9 +215,9 @@
     let combo = 0, diff = 0, paused = false;
     // sp0:さいしょの はやさ, spL:レベルごとの プラス, spM:さいだい, hp:かえす かくりつ, out:アウトの しやすさ, t:ボールの はやさ
     const DF = [
-      { n: 'ふつう', sp0: 130, spL: 8, spM: 190, hp: 0.72, hpL: 0.01, out: 1.3, t: 1 },
-      { n: 'つよい', sp0: 190, spL: 12, spM: 270, hp: 0.86, hpL: 0.01, out: 0.5, t: 0.92 },
-      { n: 'おに', sp0: 270, spL: 16, spM: 390, hp: 0.95, hpL: 0.005, out: 0.15, t: 0.82 }];
+      { n: 'ふつう', sp0: 170, spL: 10, spM: 240, hp: 0.86, hpL: 0.01, out: 0.6, t: 0.88, aim: 2 },
+      { n: 'つよい', sp0: 250, spL: 14, spM: 340, hp: 0.94, hpL: 0.005, out: 0.2, t: 0.74, aim: 4 },
+      { n: 'おに', sp0: 350, spL: 18, spM: 480, hp: 0.99, hpL: 0, out: 0, t: 0.6, aim: 8 }];
     // ボールが ＣＰＵの うてる たかさに きた とき、どこに いるかを さきよみ（バウンドも ふくむ）
     function predictX() {
       let x = ball.x, y = ball.y, vx = ball.vx, vy = ball.vy, cnt = ball.cnt;
@@ -246,9 +246,11 @@
       GameAudio.playClickTick(); say(special ? '🔥 ひっさつ！！' : jump ? '💥 スマッシュ！' : '', 600);
     }
     function cpuHit() {
-      let xt = px < 130 ? 150 + Math.random() * 70 : 40 + Math.random() * 80; if (Math.random() < 0.25) xt = 40 + Math.random() * 170;
+      // あいての いちから いちばん とおい ところを ねらう（つよい ほど いくつも えらんで いちばん いじわるな ばしょへ）
+      let xt = 40 + Math.random() * 170;
+      for (let k = 1; k < DF[diff].aim; k++) { const c = 40 + Math.random() * 170; if (Math.abs(c - px) > Math.abs(xt - px)) xt = c; }
       if (Math.random() < Math.max(0.07, 0.17 - level * 0.01) * DF[diff].out) xt = Math.random() < 0.5 ? -12 + Math.random() * 18 : 6 + Math.random() * 4 - 40; // ときどき アウト
-      const T = Math.max(0.55, (0.95 - level * 0.035 + Math.random() * 0.12) * DF[diff].t);
+      const T = Math.max(0.4, (0.95 - level * 0.035 + Math.random() * 0.12) * DF[diff].t);
       launch(Math.max(ball.x, 255), Math.min(ball.y, G - 50), xt, T, 'c'); GameAudio.playClickTick();
     }
 
@@ -316,7 +318,7 @@
         else if (ball.y >= G - BR && ball.vy > 0) {
           const side = ball.x < NET_X ? 'p' : 'c';
           ball.y = G - BR; ball.vy = -ball.vy * 0.7; ball.vx *= 0.9;
-          if (ball.x < 14 || ball.x > W - 14) endPoint(ball.last === 'p' ? 'c' : 'p', 'アウト！');
+          if (ball.x < 14 || ball.x > W - 14) { if (ball.cnt >= 1) endPoint(ball.last, ball.last === 'p' ? 'ノータッチ！' : 'うてなかった…'); else endPoint(ball.last === 'p' ? 'c' : 'p', 'アウト！'); }
           else if (ball.last === side) endPoint(side === 'p' ? 'c' : 'p', 'じぶんの コートに おちた');
           else { ball.cnt++; if (ball.cnt >= 2) endPoint(side === 'p' ? 'c' : 'p', side === 'p' ? 'ツーバウンド…' : 'ツーバウンド！'); }
         }
