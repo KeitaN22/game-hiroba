@@ -219,15 +219,20 @@
       { n: 'つよい', sp0: 250, spL: 14, spM: 340, hp: 0.94, hpL: 0.005, out: 0.2, t: 0.74, aim: 4 },
       { n: 'おに', sp0: 350, spL: 18, spM: 480, hp: 0.99, hpL: 0, out: 0, t: 0.6, aim: 8 }];
     // ボールが ＣＰＵの うてる たかさに きた とき、どこに いるかを さきよみ（バウンドも ふくむ）
-    function predictX() {
-      let x = ball.x, y = ball.y, vx = ball.vx, vy = ball.vy, cnt = ball.cnt;
-      for (let i = 0; i < 400; i++) {
+    const BVX = 0.6;   // バウンドの あと よこに すすむ いきおい（ちいさい ほど ボールが とまりやすい）
+    function predictX(spd) {
+      let x = ball.x, y = ball.y, vx = ball.vx, vy = ball.vy, cnt = ball.cnt, lastX = x, found = false;
+      for (let i = 0; i < 500; i++) {
+        const t = i * 0.01;
         x += vx * 0.01; vy += GR * 0.01; y += vy * 0.01;
-        if (y >= G - BR && vy > 0) { y = G - BR; vy = -vy * 0.7; vx *= 0.9; cnt++; }
-        if (x > NET_X + 10 && y > G - 100 && y < G - 40 && (cnt >= 1 || vy > 0)) return x;
-        if (x < 0 || x > W) break;
+        if (y >= G - BR && vy > 0) { y = G - BR; vy = -vy * 0.7; vx *= BVX; cnt++; }
+        if (x > NET_X + 10 && y > G - 110 && y < G - 14 && cnt >= 1) {
+          lastX = x; found = true;
+          if (Math.abs(x + 34 - cx) <= spd * t + 12) return x;   // ここなら まにあう！ いちばん はやい ところ
+        }
+        if (x < 0 || x > W + 30) break;
       }
-      return x;
+      return found ? lastX : x;   // まにあわない ときは いちばん とおくまで おいかける
     }
     function updateCombo() { $('bH').classList.toggle('on', combo >= 3 && state === 'rally'); }
     function playerHit(special) {
@@ -296,13 +301,13 @@
       if (state === 'rally' || state === 'serveC') {
         const D = DF[diff], spd = Math.min(D.spM, D.sp0 + level * D.spL);
         let tx = cx;
-        if (ball.live && (ball.last === 'p')) tx = predictX() + 34;
+        if (ball.live && (ball.last === 'p')) tx = predictX(spd) + 34;
         else tx = 390;
-        tx = Math.max(270, Math.min(450, tx));
+        tx = Math.max(270, Math.min(470, tx));
         if (Math.abs(tx - cx) > 3) cx += Math.sign(tx - cx) * Math.min(spd * dt, Math.abs(tx - cx));
         if (cSwingCD > 0) cSwingCD -= dt;
         if (cSwingT > 0) cSwingT -= dt;
-        if (ball.live && ball.last === 'p' && ball.x > NET_X && cSwingCD <= 0 && dist(ball, cHand()) < 56) {
+        if (ball.live && ball.last === 'p' && ball.x > NET_X && ball.cnt >= 1 && cSwingCD <= 0 && dist(ball, cHand()) < 56) {
           cSwingT = 0.3; cSwingCD = 0.5;
           if (ball.special) { /* ひっさつは かえせない！ */ }
           else if (ball.tried) { /* この ボールは もう ミスした */ }
@@ -321,7 +326,7 @@
         }
         else if (ball.y >= G - BR && ball.vy > 0) {
           const side = ball.x < NET_X ? 'p' : 'c';
-          ball.y = G - BR; ball.vy = -ball.vy * 0.7; ball.vx *= 0.9;
+          ball.y = G - BR; ball.vy = -ball.vy * 0.7; ball.vx *= BVX;
           if (ball.x < 14 || ball.x > W - 14) { if (ball.cnt >= 1) endPoint(ball.last, ball.last === 'p' ? 'ノータッチ！' : 'うてなかった…'); else endPoint(ball.last === 'p' ? 'c' : 'p', 'アウト！'); }
           else if (ball.last === side) endPoint(side === 'p' ? 'c' : 'p', 'じぶんの コートに おちた');
           else { ball.cnt++; if (ball.cnt >= 2) endPoint(side === 'p' ? 'c' : 'p', side === 'p' ? 'ツーバウンド…' : 'ツーバウンド！'); }
