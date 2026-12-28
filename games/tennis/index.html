@@ -205,14 +205,14 @@
         if (tn > 0 && tn < T) { const yn = y0 + vy * tn + 0.5 * GR * tn * tn; if (yn > G - NET_H - 12) clear = false; }
         if (clear || tries++ > 10) break; T += 0.07;
       }
-      ball.x = x0; ball.y = y0; ball.vx = vx; ball.vy = vy; ball.last = who; ball.cnt = 0; ball.live = true; ball.tried = false; ball.hpMul = 1;
+      ball.x = x0; ball.y = y0; ball.vx = vx; ball.vy = vy; ball.last = who; ball.cnt = 0; ball.live = true; ball.tried = false; ball.hpMul = 1; ball.diamond = false;
     }
     const sx = () => PW / 2;
     const pHand = () => ({ x: px + 24, y: G - jy - 66 });
     const cHand = () => ({ x: cx - 34, y: G - 68 });
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-    let combo = 0, diff = 0, paused = false;
+    let combo = 0, diff = 0, paused = false, flyT = 0, flyDir = 1;
     // sp0:さいしょの はやさ, spL:レベルごとの プラス, spM:さいだい, hp:かえす かくりつ, out:アウトの しやすさ, t:ボールの はやさ
     const DF = [
       { n: 'ふつう', sp0: 170, spL: 10, spM: 240, hp: 0.86, hpL: 0.01, out: 0.6, t: 0.88, aim: 2 },
@@ -239,9 +239,11 @@
       else if (keys.L) { xt = 285 + Math.random() * 25; T = 1.0; } // みじかく
       if (special) { xt = 330 + Math.random() * 100; T = 0.5; }
       else if (RK[rk].T) T = Math.min(T, RK[rk].T);   // ラケットで はやく なる
+      if (rk === 3 && !special) xt = Math.max(300, Math.min(430, xt));   // ダイヤは アウトに ならない
       const fast = !special && rk >= 2;
       launch(ball.x < NET_X ? Math.min(ball.x, 225) : 225, Math.min(ball.y, fast ? G - 95 : rk === 1 ? G - 60 : G - 50), xt, T, 'p');
       ball.special = !!special; ball.hpMul = special ? 1 : RK[rk].hp;
+      if (rk === 3 && !special) { ball.special = true; ball.diamond = true; }   // ダイヤは ぜったい かえせない！（せいこうの ボールだけ）
       combo = special ? 0 : combo + 1; updateCombo();
       GameAudio.playClickTick(); say(special ? '🔥 ひっさつ！！' : jump ? '💥 スマッシュ！' : '', 600);
     }
@@ -256,6 +258,7 @@
 
     function endPoint(winner, why) {
       if (state !== 'rally') return; state = 'point'; ball.live = false; pointTimer = 1.5; combo = 0; updateCombo();
+      if (winner === 'p' && ball.diamond) { flyT = 1.3; flyDir = 1; why = '💎 ふっとんだ！！'; }
       if (winner === 'p') { score++; level = 1 + Math.floor(score / 3); say(`🎉 ポイント！ ${why}`); GameAudio.playClearFanfare(); }
       else { lives--; say(`😣 ミス… ${why}`); GameAudio.playFailBuzz(); }
       ball.winner = winner; updateHud();
@@ -276,6 +279,7 @@
     function tick() {
       const now = Date.now(), dt = Math.min(0.04, (now - last) / 1000); last = now;
       if (paused) return;
+      if (flyT > 0) flyT -= dt;
       // じぶんの いどう
       if (state !== 'over') {
         const sp = 190; if (keys.L) px -= sp * dt; if (keys.R) px += sp * dt; px = Math.max(30, Math.min(215, px));
@@ -329,7 +333,8 @@
 
     function draw() {
       player.style.transform = `translate(${px - PW / 2}px, ${G - jy - PH}px)`;
-      cpu.style.transform = `translate(${cx - 29}px, ${G - 94}px)`;
+      if (flyT > 0) { const p = 1 - flyT / 1.3; cpu.style.transform = `translate(${cx - 29 + p * 300}px, ${G - 94 - Math.sin(Math.min(1, p * 1.1) * Math.PI) * 170}px) rotate(${p * 900}deg)`; }
+      else cpu.style.transform = `translate(${cx - 29}px, ${G - 94}px)`;
       const pa = swingT > 0 ? (18 - 120 * Math.sin((1 - swingT / 0.3) * Math.PI)) : 18; if (pRacket) pRacket.style.transform = `rotate(${pa}deg)`;
       const ca = cSwingT > 0 ? (-18 + 120 * Math.sin((1 - cSwingT / 0.3) * Math.PI)) : -18; cRacket.style.transform = `rotate(${ca}deg)`;
       let bx = ball.x, by = ball.y;
