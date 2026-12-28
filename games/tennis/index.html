@@ -18,6 +18,9 @@
   .pad button { flex: 1; height: 58px; font-size: 1.05rem; font-weight: bold; border: none; border-radius: 14px; background: #fff; color: #01579b; box-shadow: 0 4px 0 #90a4ae; touch-action: none; cursor: pointer; }
   .pad button:active { transform: translateY(3px); box-shadow: 0 1px 0 #90a4ae; }
   .pad .hit { background: #ffeb3b; color: #5a3a00; box-shadow: 0 4px 0 #c6a700; flex: 1.4; }
+  .pad #bH { display: none; background: #ff7043; color: #fff; box-shadow: 0 4px 0 #bf360c; flex: 1.4; animation: spPulse .5s infinite alternate; }
+  .pad #bH.on { display: block; }
+  @keyframes spPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
   .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.8); border-radius: 16px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 16px; box-sizing: border-box; }
   .overlay.hide { display: none !important; }
   .overlay h2 { font-size: 1.5rem; margin: 6px 0; }
@@ -41,6 +44,8 @@
           <b>T</b> ボタンで ボールを うつよ！<br>
           ジャンプして うつと はやい スマッシュ！<br>
           うつ ときに → を おしながらだと ふかく、← だと みじかく とぶよ。<br>
+          ラインの そとに おちたら <b>アウト</b>！ あいても じぶんも アウトに なるよ。<br>
+          3かい つづけて うつと「うつ」の よこに <b>🔥ひっさつ (H)</b> が でるよ！<br>
           ポイントを とれるだけ とろう。ミスは 3かいまで。
         </p>
         <button class="big-btn" id="startBtn">▶ スタート</button>
@@ -51,9 +56,9 @@
         <button class="big-btn" id="retryBtn">🔄 もういちど</button>
       </div>
     </div>
-    <div class="hint">← → : うごく　／　スペース : ジャンプ　／　T : うつ</div>
+    <div class="hint">← → : うごく　／　スペース : ジャンプ　／　T : うつ　／　H : ひっさつ（3かい つづけて うつと でるよ）</div>
     <div class="pad">
-      <button id="bL">◀</button><button id="bR">▶</button><button id="bJ">⤴ ジャンプ</button><button id="bT" class="hit">🎾 うつ (T)</button>
+      <button id="bL">◀</button><button id="bR">▶</button><button id="bJ">⤴ ジャンプ</button><button id="bT" class="hit">🎾 うつ (T)</button><button id="bH">🔥 ひっさつ (H)</button>
     </div>
   </div>
 
@@ -116,7 +121,8 @@
     // ---- じょうたい ----
     let state = 'ready', score = 0, lives = 3, level = 1, px = 90, jy = 0, jv = 0, cx = 390;
     let swingT = 0, swingHit = false, swingCD = 0, cSwingT = 0, cSwingCD = 0, serveTimer = 0, pointTimer = 0, loop = null, last = 0;
-    const keys = { L: false, R: false, T: false };
+    const keys = { L: false, R: false, T: false, H: false };
+    let swingSp = false;
     const ball = { x: 0, y: 0, vx: 0, vy: 0, last: 'p', cnt: 0, live: false };
 
     function updateHud() { $('score').textContent = score; $('lvl').textContent = level; $('lives').textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(3 - Math.max(0, lives)); }
@@ -140,23 +146,30 @@
     const cHand = () => ({ x: cx - 34, y: G - 68 });
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-    function playerHit() {
+    let combo = 0;
+    function updateCombo() { $('bH').classList.toggle('on', combo >= 3 && state === 'rally'); }
+    function playerHit(special) {
       let xt, T;
       const jump = jy > 28;
       if (jump) { xt = 300 + Math.random() * 90; T = 0.62; }               // スマッシュ（はやい！）
       else { xt = 330 + Math.random() * 90; T = 0.95; }
-      if (keys.R) xt = Math.min(452, xt + 40); else if (keys.L) { xt = 285 + Math.random() * 25; T = 1.0; } // ふかく／みじかく
-      const h = pHand(); launch(ball.x < NET_X ? Math.min(ball.x, 225) : 225, Math.min(ball.y, G - 50), xt, T, 'p');
-      GameAudio.playClickTick(); say(jump ? '💥 スマッシュ！' : '', 500);
+      if (keys.R) { xt = xt + 45 + Math.random() * 35; if (xt > 440) T = Math.max(T, 0.8); }   // ふかく うつと アウトに なる ことも！
+      else if (keys.L) { xt = 285 + Math.random() * 25; T = 1.0; } // みじかく
+      if (special) { xt = 330 + Math.random() * 100; T = 0.5; }
+      launch(ball.x < NET_X ? Math.min(ball.x, 225) : 225, Math.min(ball.y, G - 50), xt, T, 'p');
+      ball.special = !!special;
+      combo = special ? 0 : combo + 1; updateCombo();
+      GameAudio.playClickTick(); say(special ? '🔥 ひっさつ！！' : jump ? '💥 スマッシュ！' : '', 600);
     }
     function cpuHit() {
       let xt = px < 130 ? 150 + Math.random() * 70 : 40 + Math.random() * 80; if (Math.random() < 0.25) xt = 40 + Math.random() * 170;
+      if (Math.random() < Math.max(0.07, 0.17 - level * 0.01)) xt = Math.random() < 0.5 ? -12 + Math.random() * 18 : 6 + Math.random() * 4 - 40; // ときどき アウト
       const T = Math.max(0.62, 0.95 - level * 0.035 + Math.random() * 0.12);
       launch(Math.max(ball.x, 255), Math.min(ball.y, G - 50), xt, T, 'c'); GameAudio.playClickTick();
     }
 
     function endPoint(winner, why) {
-      if (state !== 'rally') return; state = 'point'; ball.live = false; pointTimer = 1.5;
+      if (state !== 'rally') return; state = 'point'; ball.live = false; pointTimer = 1.5; combo = 0; updateCombo();
       if (winner === 'p') { score++; level = 1 + Math.floor(score / 3); say(`🎉 ポイント！ ${why}`); GameAudio.playClearFanfare(); }
       else { lives--; say(`😣 ミス… ${why}`); GameAudio.playFailBuzz(); }
       ball.winner = winner; updateHud();
@@ -181,9 +194,9 @@
         const sp = 190; if (keys.L) px -= sp * dt; if (keys.R) px += sp * dt; px = Math.max(30, Math.min(215, px));
         if (jy > 0 || jv > 0) { jv -= 1500 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; } }
         if (swingCD > 0) swingCD -= dt;
-        if (keys.T && swingT <= 0 && swingCD <= 0) {
-          if (state === 'serveP') { launch(px + 24, G - 108, 320 + Math.random() * 110, 0.95, 'p'); state = 'rally'; msgEl.textContent = ''; swingT = 0.3; swingCD = 0.4; GameAudio.playClickTick(); }
-          else { swingT = 0.3; swingHit = false; swingCD = 0.45; }
+        if ((keys.T || (keys.H && combo >= 3 && state === 'rally')) && swingT <= 0 && swingCD <= 0) {
+          if (state === 'serveP') { if (keys.T) { launch(px + 24, G - 108, 320 + Math.random() * 110, 0.95, 'p'); state = 'rally'; combo = 0; msgEl.textContent = ''; swingT = 0.3; swingCD = 0.4; GameAudio.playClickTick(); } }
+          else { swingT = 0.3; swingHit = false; swingCD = 0.45; swingSp = !keys.T && keys.H; }
         }
         if (swingT > 0) swingT -= dt;
       }
@@ -201,16 +214,20 @@
         if (cSwingT > 0) cSwingT -= dt;
         if (ball.live && ball.last === 'p' && ball.x > NET_X && cSwingCD <= 0 && dist(ball, cHand()) < 50) {
           cSwingT = 0.3; cSwingCD = 0.5;
-          if (Math.random() < Math.min(0.94, 0.7 + level * 0.04)) cpuHit();
+          if (ball.special) { /* ひっさつは かえせない！ */ }
+          else if (Math.random() < Math.min(0.94, 0.7 + level * 0.04)) cpuHit();
         }
       }
       // しょうぶ
-      if (state === 'rally' && swingT > 0 && !swingHit && ball.live && ball.last !== 'p' && ball.x < NET_X + 10 && dist(ball, pHand()) < 58) { swingHit = true; playerHit(); }
+      if (state === 'rally' && swingT > 0 && !swingHit && ball.live && ball.last !== 'p' && ball.x < NET_X + 10 && dist(ball, pHand()) < 58) { swingHit = true; playerHit(swingSp && combo >= 3); }
       // ボール
       if (ball.live) {
         ball.x += ball.vx * dt; ball.vy += GR * dt; ball.y += ball.vy * dt;
         if (Math.abs(ball.x - NET_X) < 5 && ball.y > G - NET_H) { ball.vx = -ball.vx * 0.2; ball.x = NET_X + (ball.vx > 0 ? 6 : -6); endPoint(ball.last === 'p' ? 'c' : 'p', 'ネットに ひっかかった'); }
-        else if (ball.x < -20 || ball.x > W + 20) endPoint(ball.last === 'p' ? 'c' : 'p', 'アウト！');
+        else if (ball.x < -20 || ball.x > W + 20) {
+          if (ball.cnt >= 1) endPoint(ball.last, ball.last === 'p' ? 'ノータッチ！' : 'うてなかった…'); // コートに はいった あと：うった ひとの ポイント
+          else endPoint(ball.last === 'p' ? 'c' : 'p', 'アウト！');
+        }
         else if (ball.y >= G - BR && ball.vy > 0) {
           const side = ball.x < NET_X ? 'p' : 'c';
           ball.y = G - BR; ball.vy = -ball.vy * 0.7; ball.vx *= 0.9;
@@ -238,7 +255,7 @@
     }
 
     function start() {
-      score = 0; lives = 3; level = 1; px = 90; cx = 390; jy = 0; jv = 0; swingT = 0; cSwingT = 0; ball.live = false; ball.winner = 'p';
+      combo = 0; updateCombo(); score = 0; lives = 3; level = 1; px = 90; cx = 390; jy = 0; jv = 0; swingT = 0; cSwingT = 0; ball.live = false; ball.winner = 'p';
       updateHud(); $('startOverlay').classList.add('hide'); $('endOverlay').classList.add('hide');
       state = 'serveP'; say('Tボタンで サーブ！'); last = Date.now(); GameAudio.playBGM(); clearInterval(loop); loop = setInterval(tick, 16);
     }
@@ -248,14 +265,15 @@
       if (k === 'arrowleft' || k === 'a') { keys.L = true; e.preventDefault(); }
       else if (k === 'arrowright' || k === 'd') { keys.R = true; e.preventDefault(); }
       else if (k === 't') { keys.T = true; e.preventDefault(); }
+      else if (k === 'h') { keys.H = true; e.preventDefault(); }
       else if (k === ' ' || k === 'arrowup') { e.preventDefault(); if (state !== 'over' && jy <= 0) jv = 520; }
     });
     window.addEventListener('keyup', (e) => {
       const k = e.key.toLowerCase();
-      if (k === 'arrowleft' || k === 'a') keys.L = false; else if (k === 'arrowright' || k === 'd') keys.R = false; else if (k === 't') keys.T = false;
+      if (k === 'arrowleft' || k === 'a') keys.L = false; else if (k === 'arrowright' || k === 'd') keys.R = false; else if (k === 't') keys.T = false; else if (k === 'h') keys.H = false;
     });
     const hold = (id, key) => { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[key] = true; }); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => { keys[key] = false; })); };
-    hold('bL', 'L'); hold('bR', 'R'); hold('bT', 'T');
+    hold('bL', 'L'); hold('bR', 'R'); hold('bT', 'T'); hold('bH', 'H');
     $('bJ').addEventListener('pointerdown', (e) => { e.preventDefault(); if (state !== 'over' && jy <= 0) jv = 520; });
     $('startBtn').addEventListener('click', start);
     $('retryBtn').addEventListener('click', start);
