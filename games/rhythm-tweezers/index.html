@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの リズム ピンセット</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(180deg, #fff3e0 0%, #ffe0b2 100%); background-attachment: fixed; }
+  .wrap { position: relative; width: 100%; max-width: 520px; }
+  .hud { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 1.05rem; font-weight: bold; color: #111; background: rgba(255,255,255,0.95); border-radius: 16px; padding: 8px 12px; margin-bottom: 10px; }
+  .view { position: relative; width: 100%; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 0 rgba(0,0,0,0.25); background: #000; touch-action: none; }
+  canvas { display: block; width: 100%; height: auto; }
+  .hint { text-align: center; color: #6d4c41; font-size: .9rem; margin: 8px 0; font-weight: bold; line-height: 1.5; }
+  #pullBtn { display: block; width: 100%; height: 76px; margin-top: 8px; font-size: 1.5rem; font-weight: bold; border: none; border-radius: 18px; background: #ffb300; color: #4e342e; box-shadow: 0 6px 0 #c68400; cursor: pointer; touch-action: none; }
+  #pullBtn:active { transform: translateY(4px); box-shadow: 0 2px 0 #c68400; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.78); border-radius: 16px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 16px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 12px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="wrap">
+    <div class="hud"><span>🎵 ラウンド <span id="rnd">1</span>/5</span><span id="lives">❤️❤️❤️❤️❤️</span><span>⭐ <span id="score">0</span>てん</span></div>
+    <div class="view" id="view">
+      <canvas id="cv" width="480" height="360"></canvas>
+      <div class="overlay" id="startOverlay">
+        <h2>🧅 リズム ピンセット</h2>
+        <p>
+          たまねぎの けが でてくるよ！<br>
+          おんがくの リズムに あわせて<br>
+          <b>スペース</b>か <b>タップ</b>で ピンセットで ぬこう。<br>
+          わっかが ちいさく なって<br>
+          <b>ぴったり</b> なった ときに おすと <b>かんぺき！</b><br>
+          ミスは 5かいまで。5ラウンド がんばろう！
+        </p>
+        <button class="big-btn" id="startBtn">▶ スタート</button>
+      </div>
+      <div class="overlay hide" id="endOverlay">
+        <h2 id="endTitle">ゲームしゅうりょう！</h2>
+        <p id="endText"></p>
+        <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+      </div>
+    </div>
+    <div class="hint">スペース / タップで ぬく！　わっかが ちいさく なって ぴったりの ときに！</div>
+    <button id="pullBtn">🪮 ぬく！</button>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=9"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let muted = false;
+    $('muteBtn').addEventListener('click', () => { muted = GameAudio.toggleMute(); $('muteBtn').textContent = muted ? '🔇' : '🔊'; if (master) master.gain.value = muted ? 0 : 0.8; });
+
+    const cv = $('cv'), g = cv.getContext('2d'), W = 480, H = 360;
+    const BPM = 108, B = 60 / BPM, COUNTIN = 4, ROUND_BEATS = 16, GAP = 2, ROUNDS = 5;
+    const WIN_P = 0.085, WIN_G = 0.17;
+    // ラウンドごとの リズム（8はくを 2かい くりかえす。1 = 1はく）
+    const PAT = [
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [0, 1, 2, 3, 4, 4.5, 5, 6, 6.5, 7],
+      [0, 0.5, 1, 2, 2.5, 3, 4, 4.5, 5, 5.5, 6, 7],
+      [0, 0.5, 1, 1.5, 2, 3, 3.5, 4, 4.5, 5, 6, 6.5, 7],
+      [0, 0.75, 1.5, 2, 2.5, 3, 3.5, 4, 4.75, 5.5, 6, 6.5, 7, 7.5]
+    ];
+    // ---- おと ----
+    let ac = null, master = null, ctxBase = 0, perfBase = 0, nextBeat = 0;
+    let nowFn = () => performance.now() / 1000;
+    function initAudio() {
+      try {
+        ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
+        master = master || ac.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ac.destination);
+      } catch (e) { ac = null; }
+    }
+    function tone(t, f, dur, type, vol, f2) {
+      if (!ac) return; const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(gn); gn.connect(master); o.start(t); o.stop(t + dur + 0.02);
+    }
+    function noise(t, dur, vol) {
+      if (!ac) return; const n = Math.floor(ac.sampleRate * dur), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const s = ac.createBufferSource(); s.buffer = buf; const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 6000; const gn = ac.createGain(); gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      s.connect(f); f.connect(gn); gn.connect(master); s.start(t);
+    }
+    const SCALE = [262, 294, 330, 392, 440, 523, 440, 392];
+    function beatSound(i, t) {   // i = はくの ばんごう
+      if (i < COUNTIN) { tone(t, i === COUNTIN - 1 ? 1175 : 880, 0.09, 'square', 0.18); return; }
+      tone(t, 130, 0.16, 'sine', 0.5, 45);               // キック
+      noise(t + B / 2, 0.05, 0.25);                       // ハット
+      tone(t, SCALE[(i - COUNTIN) % 8] / 2, B * 0.8, 'triangle', 0.16);   // ベース
+      if ((i - COUNTIN) % 2 === 0) tone(t + B / 2, SCALE[(i - COUNTIN + 3) % 8], 0.12, 'square', 0.05);
+    }
+    function scheduleAudio() {
+      if (!ac || state !== 'play') return; const tNow = nowFn();
+      while (true) {
+        const bt = t0 + nextBeat * B; if (bt > tNow + 0.35) break;
+        if (bt >= tNow - 0.05) beatSound(nextBeat, ctxBase + (bt - perfBase) + 0.0);
+        nextBeat++;
+        if (nextBeat > COUNTIN + ROUNDS * (ROUND_BEATS + GAP) + 2) break;
+      }
+    }
+    function pullSound(q) { if (!ac) return; const t = ac.currentTime; if (q === 'p') { tone(t, 1200, 0.09, 'triangle', 0.4, 600); tone(t, 300, 0.05, 'square', 0.15); } else if (q === 'g') tone(t, 800, 0.09, 'triangle', 0.3, 500); else tone(t, 150, 0.2, 'sawtooth', 0.2, 80); }
+
+    // ---- ゲーム ----
+    let state = 'ready', t0 = 0, events = [], score = 0, lives = 5, curRound = 0, lastPull = -9, face = '😊', faceUntil = 0, floats = [], tw = { x: 240, y: 70, close: 0 }, flying = [];
+    const ANCH = [[-155, 0], [-130, 1], [-105, 0], [-80, 1], [-55, 0], [-30, 1], [-8, 0], [188, 1], [165, 0], [200, 0]];   // たまねぎの ふちの かくど
+
+    const OX = 240, OY = 235, RX = 128, RY = 100;
+    function anchor(a) { const r = a * Math.PI / 180; return { x: OX + Math.cos(r) * RX * 0.96, y: OY + Math.sin(r) * RY * 0.96, nx: Math.cos(r), ny: Math.sin(r) }; }
+
+    function buildEvents() {
+      events = []; let idx = 0;
+      for (let r = 0; r < ROUNDS; r++) {
+        const base = COUNTIN + r * (ROUND_BEATS + GAP);
+        for (let rep = 0; rep < 2; rep++) PAT[r].forEach((off) => {
+          const ang = ANCH[(idx * 3 + r) % 7][0] + (idx % 3) * 4; events.push({ time: t0 + (base + rep * 8 + off) * B, round: r, ang, len: 46 + (idx * 13) % 30, sway: (idx % 2 ? 1 : -1), res: null }); idx++;
+        });
+      }
+    }
+
+    function setLives() { $('lives').textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(5 - Math.max(0, lives)); }
+    function say(txt, x, y, color) { floats.push({ txt, x, y, t: nowFn(), color }); }
+
+    function press() {
+      if (state !== 'play') return; const tn = nowFn(); tw.close = tn;
+      // いちばん ちかい まだの けを さがす
+      let best = null, bd = 9;
+      events.forEach(e => { if (e.res === null) { const d = Math.abs(tn - e.time); if (d < bd) { bd = d; best = e; } } });
+      if (!best || bd > 0.24) { return; }   // けが ないときは なにも おこらない（ちからを ためて おしすぎ ちゅうい）
+      const p = anchor(best.ang), q = bd <= WIN_P ? 'p' : bd <= WIN_G ? 'g' : 'm';
+      resolve(best, q, tn);
+    }
+    function resolve(e, q, tn) {
+      const p = anchor(e.ang); e.res = q;
+      if (q === 'm') { loseLife(); say(tn < e.time ? 'はやい！' : 'おそい！', p.x, p.y - 30, '#ff5252'); face = '😅'; faceUntil = tn + 0.4; pullSound('m'); return; }
+      score += q === 'p' ? 3 : 1; $('score').textContent = score; say(q === 'p' ? 'かんぺき！' : 'いいね！', p.x, p.y - 40, q === 'p' ? '#ffeb3b' : '#fff');
+      face = q === 'p' ? '😖' : '😣'; faceUntil = tn + 0.3; flying.push({ x: p.x, y: p.y, nx: p.nx, ny: p.ny, len: e.len, t: tn, sway: e.sway }); pullSound(q);
+    }
+    function loseLife() { lives--; setLives(); if (lives <= 0) endGame(false); }
+
+    function step() {
+      const tn = nowFn(); scheduleAudio();
+      if (state === 'play') {
+        curRound = Math.min(ROUNDS - 1, Math.max(0, Math.floor((tn - t0) / B - COUNTIN) / (ROUND_BEATS + GAP) | 0)); $('rnd').textContent = curRound + 1;
+        events.forEach(e => { if (e.res === null && tn > e.time + WIN_G) { e.res = 'm'; const p = anchor(e.ang); loseLife(); say('ミス…', p.x, p.y - 30, '#ff5252'); face = '😢'; faceUntil = tn + 0.5; pullSound('m'); } });
+        if (state === 'play' && tn > events[events.length - 1].time + B * 1.5) endGame(true);
+      }
+      draw(tn);
+    }
+    function draw(tn) {
+      // へや
+      const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#ffe0b2'); bg.addColorStop(1, '#ffcc80'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#8d6e63'; g.fillRect(0, 300, W, 60); g.fillStyle = '#a1887f'; g.fillRect(0, 300, W, 8);
+      const beatPhase = ((tn - t0) / B) % 1, pulse = state === 'play' ? 1 + 0.025 * Math.max(0, 1 - beatPhase * 3) : 1;
+      // たまねぎ
+      g.save(); g.translate(OX, OY); g.scale(pulse, pulse);
+      g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(0, RY + 18, RX * 0.9, 16, 0, 0, 7); g.fill();
+      g.fillStyle = '#6d4c41'; g.beginPath(); g.moveTo(-26, RY - 4); for (let i = 0; i < 7; i++) g.lineTo(-24 + i * 8, RY + 14 + (i % 2) * 8); g.lineTo(26, RY - 4); g.fill();   // ひげね
+      const gr = g.createRadialGradient(-30, -30, 10, 0, 0, RX); gr.addColorStop(0, '#fff3cd'); gr.addColorStop(0.6, '#f2cf86'); gr.addColorStop(1, '#d9a441');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(0, -RY - 36); g.bezierCurveTo(40, -RY - 6, RX, -RY + 20, RX, 0); g.bezierCurveTo(RX, RY, 50, RY + 4, 0, RY + 2); g.bezierCurveTo(-50, RY + 4, -RX, RY, -RX, 0); g.bezierCurveTo(-RX, -RY + 20, -40, -RY - 6, 0, -RY - 36); g.fill();
+      g.strokeStyle = 'rgba(160,100,20,.35)'; g.lineWidth = 3; [-70, -35, 35, 70].forEach(x => { g.beginPath(); g.moveTo(x * 0.1, -RY - 20); g.quadraticCurveTo(x * 1.6, 0, x * 0.6, RY); g.stroke(); });
+      g.restore();
+      // かお
+      if (tn > faceUntil) face = state === 'play' ? '😊' : '🧅'.length ? '😊' : '😊';
+      g.font = '58px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(face, OX, OY + 6);
+      // けと わっか
+      let next = null;
+      events.forEach(e => {
+        if (e.res !== null) { if (e.res === 'm' && tn - e.time < 0.6) { /* ミスの けは ちょっと ゆれる */ drawHair(e, tn, 1, true); } return; }
+        const dt = e.time - tn; if (dt > B * 1.3) return; if (!next || e.time < next.time) next = e;
+        const grow = Math.min(1, Math.max(0.2, 1 - dt / (B * 1.3) + 0.2)); drawHair(e, tn, grow, false);
+        const p = anchor(e.ang), tipx = p.x + p.nx * e.len * grow, tipy = p.y + p.ny * e.len * grow;
+        const rr = 12 + Math.max(0, dt) / (B * 1.3) * 46; g.lineWidth = 4; g.strokeStyle = dt < WIN_P && dt > -WIN_P ? '#ffeb3b' : '#fff'; g.beginPath(); g.arc(tipx, tipy, rr, 0, 7); g.stroke();
+        g.strokeStyle = 'rgba(255,87,34,.9)'; g.lineWidth = 2; g.beginPath(); g.arc(tipx, tipy, 12, 0, 7); g.stroke();
+      });
+      // ぬいた け
+      flying = flying.filter(f => tn - f.t < 0.7); flying.forEach(f => { const k = (tn - f.t) / 0.7; g.save(); g.globalAlpha = 1 - k; g.translate(f.x + f.nx * (f.len + k * 150), f.y + f.ny * (f.len + k * 150) - k * 40); g.rotate(k * 6); g.strokeStyle = '#6d4c41'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(10, 14, 0, 30); g.stroke(); g.restore(); });
+      // ピンセット
+      let tx = 240, ty = 70; if (next) { const p = anchor(next.ang); tx = p.x + p.nx * next.len; ty = p.y + p.ny * next.len; }
+      tw.x += (tx - tw.x) * 0.22; tw.y += (ty - tw.y) * 0.22; drawTweezers(tw.x + 0, tw.y - 4, Math.max(0, 1 - (tn - tw.close) / 0.14));
+      // ひょうじ
+      floats = floats.filter(f => tn - f.t < 0.8); floats.forEach(f => { const k = (tn - f.t) / 0.8; g.globalAlpha = 1 - k; g.font = 'bold 26px sans-serif'; g.lineWidth = 5; g.strokeStyle = '#000'; g.strokeText(f.txt, f.x, f.y - k * 30); g.fillStyle = f.color; g.fillText(f.txt, f.x, f.y - k * 30); g.globalAlpha = 1; });
+      if (state === 'play' && tn < t0 + COUNTIN * B) { const n = Math.floor((tn - t0) / B) + 1; g.font = 'bold 90px sans-serif'; g.lineWidth = 8; g.strokeStyle = '#000'; g.fillStyle = '#fff'; g.strokeText(n, 240, 130); g.fillText(n, 240, 130); }
+    }
+    function drawHair(e, tn, grow, missed) {
+      const p = anchor(e.ang), L = e.len * grow, sw = Math.sin(tn * 9 + e.ang) * (missed ? 8 : 3) * e.sway;
+      g.strokeStyle = missed ? '#9e9e9e' : '#6d4c41'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(p.x, p.y);
+      g.quadraticCurveTo(p.x + p.nx * L * 0.5 + sw, p.y + p.ny * L * 0.5 - 4, p.x + p.nx * L + sw * 1.6, p.y + p.ny * L); g.stroke();
+    }
+    function drawTweezers(x, y, closing) {
+      const open = 10 * (1 - closing * 0.95) + 1; g.strokeStyle = '#cfd8dc'; g.lineWidth = 6; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x - open, y + 4); g.lineTo(x - 5, y - 60); g.stroke(); g.beginPath(); g.moveTo(x + open, y + 4); g.lineTo(x + 5, y - 60); g.stroke();
+      g.strokeStyle = '#90a4ae'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - open, y + 4); g.lineTo(x - 5, y - 60); g.moveTo(x + open, y + 4); g.lineTo(x + 5, y - 60); g.stroke();
+      g.strokeStyle = '#ef5350'; g.lineWidth = 8; g.beginPath(); g.moveTo(x - 6, y - 58); g.lineTo(x + 6, y - 58); g.stroke();
+    }
+
+    let raf = 0;
+    function loop() { step(); raf = requestAnimationFrame(loop); }
+    function startGame() {
+      initAudio(); score = 0; lives = 5; curRound = 0; floats = []; flying = []; face = '😊'; $('score').textContent = 0; $('rnd').textContent = 1; setLives();
+      ['startOverlay', 'endOverlay'].forEach(i => $(i).classList.add('hide'));
+      ctxBase = ac ? ac.currentTime + 0.1 : 0; perfBase = nowFn() + 0.1; t0 = perfBase; nextBeat = 0; buildEvents(); state = 'play'; tw = { x: 240, y: 70, close: 0 };
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+    }
+    function endGame(clear) {
+      state = 'over'; $('endTitle').textContent = clear ? '🎉 ぜんぶ クリア！' : '😢 ざんねん…';
+      $('endText').innerHTML = `${clear ? '5ラウンド ぜんぶ やりとげたよ！' : 'ミスが 5かいに なっちゃった'}<br>⭐ ${score}てん`; $('endOverlay').classList.remove('hide');
+      if (score > 0) Leaderboard.showRankFlow({ gameId: 'rhythm-tweezers', score, higherIsBetter: true, unit: 'てん', title: '🧅 リズム ピンセット ランキング' });
+    }
+    $('startBtn').addEventListener('click', startGame); $('retryBtn').addEventListener('click', startGame);
+    window.addEventListener('keydown', (e) => { if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) press(); } });
+    $('view').addEventListener('pointerdown', (e) => { if (e.target.closest('.overlay')) return; e.preventDefault(); press(); });
+    $('pullBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+    draw(nowFn());
+  </script>
+</body>
+</html>

@@ -766,4 +766,12 @@ const GAMES = [
     path: 'games/jigsaw/index.html',
     desc: 'ばらばらの ピースを ドラッグして えを かんせいさせよう！ ぜんぶで 5ステージ！',
   },
+  {
+    id: 'rhythm-tweezers',
+    title: 'そうすけの リズム ピンセット',
+    emoji: '🧅',
+    color: '#ffb300',
+    path: 'games/rhythm-tweezers/index.html',
+    desc: 'おんがくに あわせて たまねぎの けを ぬこう！ スペースか タップで リズムゲーム！',
+  },
 ];
