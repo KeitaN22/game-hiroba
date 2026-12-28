@@ -758,4 +758,12 @@ const GAMES = [
     path: 'games/tennis/index.html',
     desc: 'Tボタンで うって、スペースで ジャンプ！ ぼうしを かぶって テニスしょうぶ！',
   },
+  {
+    id: 'jigsaw',
+    title: 'そうすけの パズル',
+    emoji: '🧩',
+    color: '#ff9800',
+    path: 'games/jigsaw/index.html',
+    desc: 'ばらばらの ピースを ドラッグして えを かんせいさせよう！ ぜんぶで 5ステージ！',
+  },
 ];

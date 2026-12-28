@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの パズル</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(180deg, #ffe0b2 0%, #fff8e1 100%); background-attachment: fixed; }
+  .wrap { position: relative; width: 100%; max-width: 520px; }
+  .hud { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 1.05rem; font-weight: bold; color: #111; background: rgba(255,255,255,0.95); border-radius: 16px; padding: 8px 12px; margin-bottom: 10px; }
+  .view { position: relative; width: 100%; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 0 rgba(0,0,0,0.25); background: #5d4037; }
+  #stage { position: absolute; left: 0; top: 0; width: 480px; height: 460px; transform-origin: 0 0; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; background: repeating-linear-gradient(45deg, #6d4c41 0 14px, #5d4037 14px 28px); }
+  .abs { position: absolute; }
+  .piece { position: absolute; cursor: grab; box-shadow: 0 3px 8px rgba(0,0,0,.45); border: 2px solid #fff; box-sizing: border-box; border-radius: 4px; touch-action: none; }
+  .piece.drag { cursor: grabbing; box-shadow: 0 10px 18px rgba(0,0,0,.5); transform: scale(1.04); }
+  .piece.done { pointer-events: none; box-shadow: none; border-color: rgba(255,255,255,.35); z-index: 1 !important; }
+  .piece.flash { animation: fl .35s 4; }
+  @keyframes fl { 50% { outline: 5px solid #ffeb3b; } }
+  .btns { display: flex; gap: 8px; margin-top: 10px; }
+  .btns button { flex: 1; height: 52px; font-size: 1.05rem; font-weight: bold; border: none; border-radius: 14px; background: #fff; color: #5d4037; box-shadow: 0 4px 0 #bcaaa4; cursor: pointer; }
+  .btns button:active { transform: translateY(3px); box-shadow: 0 1px 0 #bcaaa4; }
+  .hint { text-align: center; color: #5d4037; font-size: .9rem; margin: 8px 0; font-weight: bold; line-height: 1.5; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.78); border-radius: 16px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 100; padding: 16px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 12px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="wrap">
+    <div class="hud"><span>🧩 ステージ <span id="stg">1</span>/5</span><span>⏱ <span id="tm">0</span>びょう</span><span>⭐ <span id="score">0</span>てん</span></div>
+    <div class="view" id="view">
+      <div id="stage"></div>
+      <div class="overlay" id="startOverlay">
+        <h2>🧩 パズル</h2>
+        <p>
+          ばらばらの ピースを<br>
+          ゆびや マウスで ドラッグして、<br>
+          うえの わくに ぴったり はめよう！<br>
+          ちかくに もっていくと ぴたっと くっつくよ。<br>
+          ぜんぶで 5ステージ。はやいほど ボーナス！
+        </p>
+        <button class="big-btn" id="startBtn">▶ スタート</button>
+      </div>
+      <div class="overlay hide" id="clearOverlay">
+        <h2 id="clearTitle">🎉 できた！</h2>
+        <p id="clearText"></p>
+        <button class="big-btn" id="nextBtn">▶ つぎへ</button>
+      </div>
+      <div class="overlay hide" id="endOverlay">
+        <h2>🏆 ぜんぶ クリア！</h2>
+        <p id="endText"></p>
+        <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+      </div>
+    </div>
+    <div class="hint">ピースを うえの わくへ ドラッグ！ こまったら 💡 ヒント</div>
+    <div class="btns"><button id="hintBtn">💡 ヒント</button></div>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=9"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+
+    const SW = 480, SH = 460, IW = 320, IH = 240, BX = 80, BY = 10;
+    const STAGES = [{ c: 2, r: 2 }, { c: 3, r: 2 }, { c: 3, r: 3 }, { c: 4, r: 3 }, { c: 4, r: 4 }];
+    const stage = $('stage'), view = $('view');
+    function fit() { const k = view.clientWidth / SW; stage.style.transform = `scale(${k})`; view.style.height = (SH * k) + 'px'; return k; }
+    window.addEventListener('resize', fit);
+
+    // ---- えを かく（ぜんぶ プログラムで かいているよ）----
+    function emo(g, ch, x, y, s) { g.font = `${s}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, x, y); }
+    function paint(idx) {
+      const cv = document.createElement('canvas'); cv.width = IW * 2; cv.height = IH * 2; const g = cv.getContext('2d'); g.scale(2, 2);
+      const grad = (a, b, h) => { const q = g.createLinearGradient(0, 0, 0, h || IH); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, IW, h || IH); };
+      if (idx === 0) { // ねこ
+        grad('#4fc3f7', '#e1f5fe'); g.fillStyle = '#7cb342'; g.fillRect(0, 165, IW, 75); g.fillStyle = '#8bc34a'; g.fillRect(0, 195, IW, 45);
+        g.fillStyle = '#ffeb3b'; g.beginPath(); g.arc(272, 48, 26, 0, 7); g.fill(); emo(g, '☁️', 70, 40, 50); emo(g, '☁️', 175, 62, 38);
+        emo(g, '🌳', 45, 140, 80); emo(g, '🌸', 250, 205, 28); emo(g, '🌼', 290, 190, 24); emo(g, '🌷', 30, 215, 26); emo(g, '🐱', 165, 150, 130); emo(g, '🦋', 240, 120, 30);
+      } else if (idx === 1) { // ロケット
+        grad('#0d1b4a', '#4a148c'); g.fillStyle = '#fff'; for (let i = 0; i < 40; i++) { g.fillRect((i * 83) % IW, (i * 47) % IH, 2, 2); }
+        emo(g, '🪐', 250, 62, 78); emo(g, '🌙', 50, 52, 52); emo(g, '⭐', 130, 40, 26); emo(g, '✨', 290, 150, 26); emo(g, '🚀', 160, 128, 120); emo(g, '👽', 60, 190, 44); emo(g, '🛸', 255, 195, 50);
+      } else if (idx === 2) { // うみ
+        grad('#4fc3f7', '#01579b'); g.fillStyle = '#ffe082'; g.fillRect(0, 214, IW, 26); g.fillStyle = 'rgba(255,255,255,.5)';
+        for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(20 + i * 37, 22 + (i % 3) * 3, 14, Math.PI, 0); g.fill(); }
+        emo(g, '🐟', 105, 105, 78); emo(g, '🐠', 240, 150, 62); emo(g, '🐙', 70, 190, 56); emo(g, '🐳', 255, 68, 66); emo(g, '🦀', 175, 214, 38); emo(g, '🐚', 295, 222, 26); emo(g, '🪸', 20, 222, 30);
+        g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; [[160, 70], [175, 95], [50, 140], [200, 170]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 6, 0, 7); g.stroke(); });
+      } else if (idx === 3) { // まち
+        grad('#81d4fa', '#e1f5fe', 150); g.fillStyle = '#a5d6a7'; g.fillRect(0, 150, IW, 90); g.fillStyle = '#546e7a'; g.fillRect(0, 175, IW, 50);
+        g.fillStyle = '#fff'; for (let i = 0; i < 8; i++) g.fillRect(8 + i * 42, 198, 24, 4);
+        emo(g, '☀️', 282, 40, 46); emo(g, '🏠', 70, 118, 100); emo(g, '🌳', 275, 122, 76); emo(g, '🏢', 175, 108, 84); emo(g, '🚗', 90, 200, 64); emo(g, '🚌', 215, 195, 70); emo(g, '🚦', 308, 160, 40);
+      } else { // きょうりゅう
+        grad('#ffb74d', '#fff3e0'); g.fillStyle = '#8d6e63'; g.fillRect(0, 175, IW, 65); g.fillStyle = '#a1887f'; g.fillRect(0, 205, IW, 35);
+        emo(g, '🌋', 55, 135, 96); emo(g, '🦖', 175, 140, 128); emo(g, '🌴', 285, 140, 84); emo(g, '☄️', 250, 34, 46); emo(g, '🦕', 270, 205, 52); emo(g, '🥚', 40, 215, 34); emo(g, '🌿', 120, 215, 28);
+      }
+      return cv.toDataURL('image/png');
+    }
+
+    // ---- じょうたい ----
+    let si = 0, score = 0, pieces = [], remaining = 0, t0 = 0, timer = null, img = '', pw = 0, ph = 0, locked = false, totalBonus = 0;
+    const mk = (cls, css) => { const d = document.createElement('div'); d.className = cls; d.style.cssText = css; stage.appendChild(d); return d; };
+
+    function buildStage() {
+      stage.innerHTML = ''; pieces = []; const { c, r } = STAGES[si]; pw = IW / c; ph = IH / r; img = paint(si); remaining = c * r; locked = false;
+      // わく と うすい みほん
+      mk('abs', `left:${BX - 6}px;top:${BY - 6}px;width:${IW + 12}px;height:${IH + 12}px;background:#fff8e1;border-radius:8px;box-shadow:inset 0 0 0 4px #ffca28`);
+      mk('abs', `left:${BX}px;top:${BY}px;width:${IW}px;height:${IH}px;background:url(${img}) 0 0/${IW}px ${IH}px;opacity:.22`);
+      let grid = ''; for (let i = 1; i < c; i++) grid += `<div class="abs" style="left:${i * pw - 1}px;top:0;width:2px;height:${IH}px;background:rgba(0,0,0,.25)"></div>`;
+      for (let j = 1; j < r; j++) grid += `<div class="abs" style="top:${j * ph - 1}px;left:0;height:2px;width:${IW}px;background:rgba(0,0,0,.25)"></div>`;
+      const gl = mk('abs', `left:${BX}px;top:${BY}px;width:${IW}px;height:${IH}px`); gl.innerHTML = grid;
+      // ピース
+      for (let j = 0; j < r; j++) for (let i = 0; i < c; i++) {
+        const el = mk('piece', `width:${pw}px;height:${ph}px;background:url(${img}) ${-i * pw}px ${-j * ph}px/${IW}px ${IH}px;`);
+        const p = { el, i, j, tx: BX + i * pw, ty: BY + j * ph, x: 0, y: 0, done: false };
+        pieces.push(p);
+      }
+      // ばらばらに ならべる（したの エリア）
+      const area = { x0: 6, x1: SW - pw - 6, y0: BY + IH + 18, y1: SH - ph - 6 };
+      pieces.forEach((p) => { place(p, area.x0 + Math.random() * Math.max(0, area.x1 - area.x0), area.y0 + Math.random() * Math.max(0, area.y1 - area.y0)); p.el.style.zIndex = 10 + Math.floor(Math.random() * 5); });
+      pieces.forEach(attach);
+      $('stg').textContent = si + 1; updateScore(); t0 = Date.now(); $('tm').textContent = 0; clearInterval(timer); timer = setInterval(() => { $('tm').textContent = Math.floor((Date.now() - t0) / 1000); }, 500);
+    }
+    function place(p, x, y) { p.x = x; p.y = y; p.el.style.left = x + 'px'; p.el.style.top = y + 'px'; }
+    function updateScore() { $('score').textContent = score; }
+
+    let zTop = 50;
+    function attach(p) {
+      let k = 1, ox = 0, oy = 0;
+      p.el.addEventListener('pointerdown', (e) => {
+        if (p.done || locked) return; e.preventDefault(); p.el.setPointerCapture(e.pointerId); k = view.clientWidth / SW;
+        ox = e.clientX / k - p.x; oy = e.clientY / k - p.y; p.el.classList.add('drag'); p.el.style.zIndex = ++zTop; p.dragging = true;
+      });
+      p.el.addEventListener('pointermove', (e) => { if (!p.dragging) return; place(p, Math.max(-pw / 2, Math.min(SW - pw / 2, e.clientX / k - ox)), Math.max(-ph / 2, Math.min(SH - ph / 2, e.clientY / k - oy))); });
+      const up = () => {
+        if (!p.dragging) return; p.dragging = false; p.el.classList.remove('drag');
+        const d = Math.hypot(p.x - p.tx, p.y - p.ty);
+        if (d <= Math.max(22, Math.min(pw, ph) * 0.3)) snap(p);
+      };
+      p.el.addEventListener('pointerup', up); p.el.addEventListener('pointercancel', up);
+    }
+    function snap(p) {
+      p.done = true; place(p, p.tx, p.ty); p.el.classList.add('done'); p.el.style.zIndex = 1; GameAudio.playClickTick(); remaining--;
+      if (remaining === 0) stageClear();
+    }
+
+    function stageClear() {
+      locked = true; clearInterval(timer); const sec = Math.floor((Date.now() - t0) / 1000);
+      const bonus = Math.max(0, 60 - sec); const got = 100 + bonus; score += got; updateScore(); GameAudio.playClearFanfare();
+      // かんせいした えを みせる
+      stage.querySelectorAll('.piece').forEach(e => { e.style.border = '0'; e.style.borderRadius = '0'; });
+      if (si >= STAGES.length - 1) { setTimeout(gameEnd, 1400); return; }
+      setTimeout(() => { $('clearTitle').textContent = `🎉 ステージ${si + 1} クリア！`; $('clearText').innerHTML = `${sec}びょうで できたよ！<br>ポイント +100　ボーナス +${bonus}<br>ごうけい ⭐ ${score}てん`; $('clearOverlay').classList.remove('hide'); }, 1100);
+    }
+    function gameEnd() {
+      GameAudio.stopBGM(); $('endText').innerHTML = `ごうけい ⭐ ${score}てん！<br>5まい ぜんぶ できたよ！`; $('endOverlay').classList.remove('hide');
+      Leaderboard.showRankFlow({ gameId: 'jigsaw', score, higherIsBetter: true, unit: 'てん', title: '🧩 パズル ランキング' });
+    }
+
+    $('hintBtn').addEventListener('click', () => {
+      const p = pieces.find(q => !q.done); if (!p || locked) return;
+      p.el.style.zIndex = ++zTop; p.el.classList.remove('flash'); void p.el.offsetWidth; p.el.classList.add('flash');
+      // いちを おしえる：ひかる わく
+      const g = mk('abs', `left:${p.tx}px;top:${p.ty}px;width:${pw}px;height:${ph}px;border:4px dashed #ff5252;box-sizing:border-box;z-index:2;pointer-events:none;background:rgba(255,235,59,.35)`);
+      setTimeout(() => { g.remove(); p.el.classList.remove('flash'); }, 2500);
+    });
+    function startGame() {
+      si = 0; score = 0; ['startOverlay', 'clearOverlay', 'endOverlay'].forEach(i => $(i).classList.add('hide')); GameAudio.playBGM(); fit(); buildStage();
+    }
+    $('startBtn').addEventListener('click', startGame);
+    $('retryBtn').addEventListener('click', startGame);
+    $('nextBtn').addEventListener('click', () => { $('clearOverlay').classList.add('hide'); si++; buildStage(); });
+    fit();
+  </script>
+</body>
+</html>
