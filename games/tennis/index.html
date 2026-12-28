@@ -48,7 +48,10 @@
           3かい つづけて うつと「うつ」の よこに <b>🔥ひっさつ (H)</b> が でるよ！<br>
           ポイントを とれるだけ とろう。ミスは 3かいまで。
         </p>
-        <button class="big-btn" id="startBtn">▶ スタート</button>
+        <p style="margin:4px 0">ＣＰＵの つよさを えらぼう！</p>
+        <button class="big-btn" data-d="0" style="background:#43a047">🙂 ふつう</button>
+        <button class="big-btn" data-d="1" style="background:#fb8c00;margin-top:8px">😤 つよい</button>
+        <button class="big-btn" data-d="2" style="background:#d32f2f;margin-top:8px">👹 おに</button>
       </div>
       <div class="overlay hide" id="endOverlay">
         <h2>🎾 ゲームセット！</h2>
@@ -57,9 +60,9 @@
       </div>
     </div>
     <div class="hint">← → : うごく　／　スペース : ジャンプ　／　T : うつ　／　H : ひっさつ（3かい つづけて うつと でるよ）</div>
-    <div class="pad">
-      <button id="bL">◀</button><button id="bR">▶</button><button id="bJ">⤴ ジャンプ</button><button id="bT" class="hit">🎾 うつ (T)</button><button id="bH">🔥 ひっさつ (H)</button>
+    <div class="pad"><button id="bL">◀</button><button id="bR">▶</button><button id="bJ">⤴ ジャンプ</button><button id="bT" class="hit">🎾 うつ (T)</button><button id="bH">🔥 ひっさつ (H)</button>
     </div>
+    <div style="text-align:center;margin-top:10px"><button id="bD" style="font-size:1rem;font-weight:bold;padding:10px 18px;border:0;border-radius:14px;background:#fff;color:#1a3a5c;box-shadow:0 3px 0 #b0bec5;cursor:pointer">🤖 ＣＰＵの レベルを かえる（いま：ふつう）</button></div>
   </div>
 
   <script src="../../audio.js?v=13"></script>
@@ -146,7 +149,8 @@
     const cHand = () => ({ x: cx - 34, y: G - 68 });
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-    let combo = 0;
+    let combo = 0, diff = 0;
+    const DF = [{ n: 'ふつう', sp: 0.9, hp: -0.04, out: 1.3, t: 1 }, { n: 'つよい', sp: 1.2, hp: 0.1, out: 0.5, t: 0.92 }, { n: 'おに', sp: 1.5, hp: 0.2, out: 0.15, t: 0.84 }];
     function updateCombo() { $('bH').classList.toggle('on', combo >= 3 && state === 'rally'); }
     function playerHit(special) {
       let xt, T;
@@ -163,8 +167,8 @@
     }
     function cpuHit() {
       let xt = px < 130 ? 150 + Math.random() * 70 : 40 + Math.random() * 80; if (Math.random() < 0.25) xt = 40 + Math.random() * 170;
-      if (Math.random() < Math.max(0.07, 0.17 - level * 0.01)) xt = Math.random() < 0.5 ? -12 + Math.random() * 18 : 6 + Math.random() * 4 - 40; // ときどき アウト
-      const T = Math.max(0.62, 0.95 - level * 0.035 + Math.random() * 0.12);
+      if (Math.random() < Math.max(0.07, 0.17 - level * 0.01) * DF[diff].out) xt = Math.random() < 0.5 ? -12 + Math.random() * 18 : 6 + Math.random() * 4 - 40; // ときどき アウト
+      const T = Math.max(0.55, (0.95 - level * 0.035 + Math.random() * 0.12) * DF[diff].t);
       launch(Math.max(ball.x, 255), Math.min(ball.y, G - 50), xt, T, 'c'); GameAudio.playClickTick();
     }
 
@@ -203,7 +207,7 @@
       // ＣＰＵ
       if (state === 'serveC') { serveTimer -= dt; if (serveTimer <= 0) { launch(cx - 30, G - 104, 50 + Math.random() * 150, Math.max(0.7, 1.0 - level * 0.03), 'c'); state = 'rally'; msgEl.textContent = ''; cSwingT = 0.3; GameAudio.playClickTick(); } }
       if (state === 'rally' || state === 'serveC') {
-        const spd = Math.min(250, 120 + level * 18);
+        const spd = Math.min(250, 120 + level * 18) * DF[diff].sp;
         let tx = cx;
         if (ball.live && (ball.last === 'p')) {
           if (ball.cnt === 0) { const t = (-ball.vy + Math.sqrt(ball.vy * ball.vy + 2 * GR * (G - BR - ball.y))) / GR; tx = ball.x + ball.vx * t + 30; } else tx = ball.x + 34;
@@ -215,7 +219,7 @@
         if (ball.live && ball.last === 'p' && ball.x > NET_X && cSwingCD <= 0 && dist(ball, cHand()) < 50) {
           cSwingT = 0.3; cSwingCD = 0.5;
           if (ball.special) { /* ひっさつは かえせない！ */ }
-          else if (Math.random() < Math.min(0.94, 0.7 + level * 0.04)) cpuHit();
+          else if (Math.random() < Math.min(0.97, 0.7 + level * 0.04 + DF[diff].hp)) cpuHit();
         }
       }
       // しょうぶ
@@ -275,7 +279,9 @@
     const hold = (id, key) => { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[key] = true; }); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => { keys[key] = false; })); };
     hold('bL', 'L'); hold('bR', 'R'); hold('bT', 'T'); hold('bH', 'H');
     $('bJ').addEventListener('pointerdown', (e) => { e.preventDefault(); if (state !== 'over' && jy <= 0) jv = 520; });
-    $('startBtn').addEventListener('click', start);
+    function setDiff(d) { diff = d; $('bD').textContent = `🤖 ＣＰＵの レベルを かえる（いま：${DF[d].n}）`; }
+    document.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { setDiff(+b.dataset.d); start(); }));
+    $('bD').addEventListener('click', () => { setDiff((diff + 1) % 3); say(`ＣＰＵは「${DF[diff].n}」に なったよ`, 1500); $('bD').blur(); });
     $('retryBtn').addEventListener('click', start);
 
     // ヒーロー（キャラ）の よみこみを まつ
