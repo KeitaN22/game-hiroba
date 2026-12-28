@@ -774,4 +774,12 @@ const GAMES = [
     path: 'games/rhythm-tweezers/index.html',
     desc: 'おんがくに あわせて たまねぎの けを ぬこう！ スペースか タップで リズムゲーム！',
   },
+  {
+    id: 'veggie-prep',
+    title: 'そうすけの リズム したごしらえ',
+    emoji: '🥕',
+    color: '#ff7043',
+    path: 'games/veggie-prep/index.html',
+    desc: 'とんでくる やさいを リズムに あわせて パン！と きろう！ コックさんの リズムゲーム！',
+  },
 ];

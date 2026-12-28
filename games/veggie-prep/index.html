@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの リズム したごしらえ</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(180deg, #fff9c4 0%, #ffe0b2 100%); background-attachment: fixed; }
+  .wrap { position: relative; width: 100%; max-width: 520px; }
+  .hud { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 1.05rem; font-weight: bold; color: #111; background: rgba(255,255,255,0.95); border-radius: 16px; padding: 8px 12px; margin-bottom: 10px; }
+  .view { position: relative; width: 100%; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 0 rgba(0,0,0,0.25); background: #000; touch-action: none; }
+  canvas { display: block; width: 100%; height: auto; }
+  .hint { text-align: center; color: #6d4c41; font-size: .9rem; margin: 8px 0; font-weight: bold; line-height: 1.5; }
+  #panBtn { display: block; width: 100%; height: 76px; margin-top: 8px; font-size: 1.5rem; font-weight: bold; border: none; border-radius: 18px; background: #ff7043; color: #fff; box-shadow: 0 6px 0 #bf360c; cursor: pointer; touch-action: none; }
+  #panBtn:active { transform: translateY(4px); box-shadow: 0 2px 0 #bf360c; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.78); border-radius: 16px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 16px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 12px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="wrap">
+    <div class="hud"><span>🎵 ラウンド <span id="rnd">1</span>/5</span><span id="lives">❤️❤️❤️❤️❤️</span><span>⭐ <span id="score">0</span>てん</span></div>
+    <div class="view" id="view">
+      <canvas id="cv" width="480" height="360"></canvas>
+      <div class="overlay" id="startOverlay">
+        <h2>🥕 リズム したごしらえ</h2>
+        <p>
+          やさいが ぴょーんと とんで くるよ！<br>
+          コックさんの まえに きた ときに<br>
+          <b>スペース</b>か <b>タップ</b>で <b>パン！</b>と きろう。<br>
+          <b>ぴったり</b> だと <b>かんぺき！</b><br>
+          ミスは 5かいまで。5ラウンド がんばろう！
+        </p>
+        <button class="big-btn" id="startBtn">▶ スタート</button>
+      </div>
+      <div class="overlay hide" id="endOverlay">
+        <h2 id="endTitle">ゲームしゅうりょう！</h2>
+        <p id="endText"></p>
+        <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+      </div>
+    </div>
+    <div class="hint">スペース / タップで パン！　やさいが わっかに きた ときに！</div>
+    <button id="panBtn">👏 パン！</button>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=9"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let muted = false;
+    $('muteBtn').addEventListener('click', () => { muted = GameAudio.toggleMute(); $('muteBtn').textContent = muted ? '🔇' : '🔊'; if (master) master.gain.value = muted ? 0 : 0.8; });
+
+    const cv = $('cv'), g = cv.getContext('2d'), W = 480, H = 360;
+    const BPM = 104, B = 60 / BPM, COUNTIN = 4, ROUND_BEATS = 16, GAP = 2, ROUNDS = 5, TRAVEL = 1.6;   // TRAVEL：やさいが とぶ はくすう
+    const WIN_P = 0.085, WIN_G = 0.17, CX = 150, CY = 225;
+    const PAT = [
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [0, 1, 2, 3, 4, 4.5, 5, 6, 6.5, 7],
+      [0, 0.5, 1, 2, 2.5, 3, 4, 4.5, 5, 5.5, 6, 7],
+      [0, 0.5, 1, 1.5, 2, 3, 3.5, 4, 4.5, 5, 6, 6.5, 7],
+      [0, 0.75, 1.5, 2, 2.5, 3, 3.5, 4, 4.75, 5.5, 6, 6.5, 7, 7.5]
+    ];
+    const VEG = ['🥕', '🧅', '🍅', '🥦', '🍆', '🌽', '🫑', '🥒', '🥔', '🍄'];
+
+    // ---- おと ----
+    let ac = null, master = null, ctxBase = 0, perfBase = 0, nextBeat = 0;
+    let nowFn = () => performance.now() / 1000;
+    function initAudio() {
+      try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); master = master || ac.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ac.destination); } catch (e) { ac = null; }
+    }
+    function tone(t, f, dur, type, vol, f2) {
+      if (!ac) return; const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(gn); gn.connect(master); o.start(t); o.stop(t + dur + 0.02);
+    }
+    function noise(t, dur, vol, hp) {
+      if (!ac) return; const n = Math.floor(ac.sampleRate * dur), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const s = ac.createBufferSource(); s.buffer = buf; const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp || 6000; const gn = ac.createGain(); gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      s.connect(f); f.connect(gn); gn.connect(master); s.start(t);
+    }
+    const SCALE = [330, 392, 440, 494, 523, 494, 440, 392];
+    function beatSound(i, t) {
+      if (i < COUNTIN) { tone(t, i === COUNTIN - 1 ? 1175 : 880, 0.09, 'square', 0.18); return; }
+      const k = i - COUNTIN;
+      tone(t, 120, 0.15, 'sine', 0.5, 45); noise(t + B / 2, 0.05, 0.22);
+      tone(t, SCALE[k % 8] / 2, B * 0.7, 'triangle', 0.17);
+      tone(t + B / 2, SCALE[(k + 2) % 8], 0.1, 'square', 0.045);
+    }
+    function scheduleAudio() {
+      if (!ac || state !== 'play') return; const tNow = nowFn();
+      while (true) {
+        const bt = t0 + nextBeat * B; if (bt > tNow + 0.35) break;
+        if (bt >= tNow - 0.05) beatSound(nextBeat, ctxBase + (bt - perfBase));
+        nextBeat++; if (nextBeat > COUNTIN + ROUNDS * (ROUND_BEATS + GAP) + 2) break;
+      }
+    }
+    function chopSound(q) {
+      if (!ac) return; const t = ac.currentTime;
+      if (q === 'm') { tone(t, 150, 0.2, 'sawtooth', 0.2, 80); return; }
+      noise(t, 0.08, q === 'p' ? 0.6 : 0.35, 1500); tone(t, q === 'p' ? 700 : 500, 0.07, 'square', 0.2, 250);   // パン！
+    }
+
+    // ---- ゲーム ----
+    let state = 'ready', t0 = 0, events = [], score = 0, lives = 5, curRound = 0, face = '😋', faceUntil = 0, floats = [], halves = [], clapAt = -9, splats = [];
+    function setLives() { $('lives').textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(5 - Math.max(0, lives)); }
+    function say(txt, x, y, color) { floats.push({ txt, x, y, t: nowFn(), color }); }
+
+    function buildEvents() {
+      events = []; let idx = 0;
+      for (let r = 0; r < ROUNDS; r++) {
+        const base = COUNTIN + r * (ROUND_BEATS + GAP);
+        for (let rep = 0; rep < 2; rep++) PAT[r].forEach((off) => { events.push({ time: t0 + (base + rep * 8 + off) * B, round: r, veg: VEG[(idx * 3 + r) % VEG.length], H: 110 + (idx % 3) * 25, res: null }); idx++; });
+      }
+    }
+    function vegPos(e, tn) {
+      const u = (tn - (e.time - TRAVEL * B)) / (TRAVEL * B);
+      return { x: 520 + (CX - 520) * u, y: CY - 4 * e.H * u * (1 - u) + (u > 1 ? 0 : 0), u };
+    }
+
+    function press() {
+      if (state !== 'play') return; const tn = nowFn(); clapAt = tn;
+      let best = null, bd = 9;
+      events.forEach(e => { if (e.res === null) { const d = Math.abs(tn - e.time); if (d < bd) { bd = d; best = e; } } });
+      if (!best || bd > 0.24) { chopSound('x'); return; }
+      resolve(best, bd <= WIN_P ? 'p' : bd <= WIN_G ? 'g' : 'm', tn);
+    }
+    function resolve(e, q, tn) {
+      e.res = q; const p = vegPos(e, tn);
+      if (q === 'm') { loseLife(); say(tn < e.time ? 'はやい！' : 'おそい！', p.x, p.y - 30, '#ff5252'); face = '😅'; faceUntil = tn + 0.4; chopSound('m'); return; }
+      score += q === 'p' ? 3 : 1; $('score').textContent = score; say(q === 'p' ? 'かんぺき！' : 'いいね！', CX, CY - 80, q === 'p' ? '#ffeb3b' : '#fff');
+      face = q === 'p' ? '🤩' : '😋'; faceUntil = tn + 0.35; chopSound(q);
+      halves.push({ veg: e.veg, x: CX, y: CY, vx: -70, vy: -120, rot: 0, vr: -5, side: 0, t: tn }, { veg: e.veg, x: CX, y: CY, vx: 70, vy: -140, rot: 0, vr: 5, side: 1, t: tn });
+    }
+    function loseLife() { lives--; setLives(); if (lives <= 0) endGame(false); }
+
+    function step() {
+      const tn = nowFn(); scheduleAudio();
+      if (state === 'play') {
+        curRound = Math.min(ROUNDS - 1, Math.max(0, Math.floor(Math.floor((tn - t0) / B - COUNTIN) / (ROUND_BEATS + GAP)))); $('rnd').textContent = curRound + 1;
+        events.forEach(e => { if (e.res === null && tn > e.time + WIN_G) { e.res = 'm'; loseLife(); say('ミス…', CX + 20, CY - 40, '#ff5252'); face = '😢'; faceUntil = tn + 0.5; chopSound('m'); splats.push({ x: 40 + Math.random() * 40, veg: e.veg, t: tn }); } });
+        if (state === 'play' && tn > events[events.length - 1].time + B * 1.5) endGame(true);
+      }
+      draw(tn);
+    }
+    function emo(ch, x, y, s) { g.fillStyle = '#000'; g.font = `${s}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, x, y); }
+    let lastT = 0;
+    function draw(tn) {
+      const dt = Math.min(0.05, Math.max(0, tn - lastT)); lastT = tn; g.globalAlpha = 1;
+      // キッチン
+      const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#fff8e1'); bg.addColorStop(1, '#ffe0b2'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#ffffff'; for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) { g.fillStyle = (i + j) % 2 ? '#ffe9c7' : '#fff3df'; g.fillRect(i * 60, j * 60, 60, 60); }
+      g.fillStyle = '#8d6e63'; g.fillRect(0, 290, W, 70); g.fillStyle = '#a1887f'; g.fillRect(0, 290, W, 8);
+      // やさいが とんでくる けいろ（うすい せん）
+      g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 4; g.setLineDash([6, 10]); g.beginPath(); for (let u = 0; u <= 1.001; u += 0.05) { const x = 520 + (CX - 520) * u, y = CY - 4 * 125 * u * (1 - u); u === 0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); g.setLineDash([]);
+      // まないた・おなべ
+      g.fillStyle = '#d7a86e'; g.beginPath(); g.roundRect ? g.roundRect(CX - 50, CY + 22, 100, 24, 8) : g.rect(CX - 50, CY + 22, 100, 24); g.fill(); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(CX - 44, CY + 30, 88, 4);
+      emo('🍲', CX, 318, 52);
+      // ひょうてきの わっか
+      const bp = state === 'play' ? ((tn - t0) / B) % 1 : 0; g.lineWidth = 4; g.strokeStyle = `rgba(255,255,255,${0.9 - bp * 0.6})`; g.beginPath(); g.arc(CX, CY, 34 + bp * 8, 0, 7); g.stroke(); g.strokeStyle = 'rgba(255,87,34,.9)'; g.lineWidth = 2; g.beginPath(); g.arc(CX, CY, 28, 0, 7); g.stroke();
+      // コックさん
+      if (tn > faceUntil) face = '😋';
+      emo('👨‍🍳', CX - 80, CY - 2, 78);      // やさい
+      if (state === 'play') events.forEach(e => {
+        if (e.res !== null && e.res !== 'm') return; const p = vegPos(e, tn); if (p.u < 0 || p.x < -40 || p.y > 380) return;
+        let yy = p.y, rot = p.u * 5; if (e.res === 'm' || p.u > 1) { const k = Math.max(0, p.u - 1) * TRAVEL * B; yy = CY + 300 * k * k + 0; }
+        g.save(); g.translate(p.x, yy); g.rotate(rot); emo(e.veg, 0, 0, 52); g.restore();
+      });
+      // パン！ と ふたつに わかれる
+      halves = halves.filter(h => tn - h.t < 1.0); halves.forEach(h => { h.vy += 500 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vr * dt; g.save(); g.translate(h.x, h.y); g.rotate(h.rot); g.beginPath(); g.rect(h.side ? 0 : -40, -40, 40, 80); g.clip(); emo(h.veg, 0, 0, 52); g.restore(); });
+      // てを たたく
+      const ct = tn - clapAt; if (ct >= 0 && ct < 0.18) { g.save(); g.globalAlpha = 1 - ct / 0.18; emo('👏', CX - 28, CY - 20, 64); g.strokeStyle = '#ffeb3b'; g.lineWidth = 5; for (let a = 0; a < 8; a++) { const r = a * Math.PI / 4; g.beginPath(); g.moveTo(CX + Math.cos(r) * 40, CY + Math.sin(r) * 40); g.lineTo(CX + Math.cos(r) * (52 + ct * 100), CY + Math.sin(r) * (52 + ct * 100)); g.stroke(); } g.restore(); }
+      // おちた やさい
+      splats = splats.filter(s => tn - s.t < 1.2); splats.forEach(s => { g.globalAlpha = 1 - (tn - s.t) / 1.2; emo(s.veg, s.x, 320, 34); g.globalAlpha = 1; });
+      // かお ひょうじ
+      emo(face, CX - 80, CY - 66, 34);
+      // ひょうじ
+      floats = floats.filter(f => tn - f.t < 0.8); floats.forEach(f => { const k = (tn - f.t) / 0.8; g.globalAlpha = 1 - k; g.font = 'bold 28px sans-serif'; g.lineWidth = 5; g.strokeStyle = '#000'; g.strokeText(f.txt, f.x, f.y - k * 30); g.fillStyle = f.color; g.fillText(f.txt, f.x, f.y - k * 30); g.globalAlpha = 1; });
+      if (state === 'play' && tn < t0 + COUNTIN * B) { const n = Math.floor((tn - t0) / B) + 1; g.font = 'bold 90px sans-serif'; g.lineWidth = 8; g.strokeStyle = '#000'; g.fillStyle = '#fff'; g.strokeText(n, 300, 110); g.fillText(n, 300, 110); }
+    }
+
+    let raf = 0;
+    function loop() { step(); raf = requestAnimationFrame(loop); }
+    function startGame() {
+      initAudio(); score = 0; lives = 5; curRound = 0; floats = []; halves = []; splats = []; face = '😋'; $('score').textContent = 0; $('rnd').textContent = 1; setLives();
+      ['startOverlay', 'endOverlay'].forEach(i => $(i).classList.add('hide'));
+      ctxBase = ac ? ac.currentTime + 0.1 : 0; perfBase = nowFn() + 0.1; t0 = perfBase; nextBeat = 0; buildEvents(); state = 'play'; lastT = nowFn();
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+    }
+    function endGame(clear) {
+      state = 'over'; $('endTitle').textContent = clear ? '🎉 ぜんぶ クリア！' : '😢 ざんねん…';
+      $('endText').innerHTML = `${clear ? '5ラウンド ぜんぶ やりとげたよ！' : 'ミスが 5かいに なっちゃった'}<br>⭐ ${score}てん`; $('endOverlay').classList.remove('hide');
+      if (score > 0) Leaderboard.showRankFlow({ gameId: 'veggie-prep', score, higherIsBetter: true, unit: 'てん', title: '🥕 リズム したごしらえ ランキング' });
+    }
+    $('startBtn').addEventListener('click', startGame); $('retryBtn').addEventListener('click', startGame);
+    window.addEventListener('keydown', (e) => { if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) press(); } });
+    $('view').addEventListener('pointerdown', (e) => { if (e.target.closest('.overlay')) return; e.preventDefault(); press(); });
+    $('panBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+    draw(nowFn());
+  </script>
+</body>
+</html>
