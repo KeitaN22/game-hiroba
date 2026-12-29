@@ -798,4 +798,12 @@ const GAMES = [
     path: 'games/hoop-jump/index.html',
     desc: '「パ・ピ・プ・ペ・ポ！」の「ポ」で スペースジャンプ！ わっかを くぐろう！',
   },
+  {
+    id: 'okashi-clock',
+    title: 'そうすけの リズム おかし',
+    emoji: '🍬',
+    color: '#ec407a',
+    path: 'games/okashi-clock/index.html',
+    desc: 'くるくる はやい はりが 12に ぴったり きたら Aボタンで パン！ おかしを ゲットしよう！（100こめ！）',
+  },
 ];

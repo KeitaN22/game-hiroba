@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの リズム おかし</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(180deg, #f8bbd0 0%, #fff3e0 100%); background-attachment: fixed; }
+  .wrap { position: relative; width: 100%; max-width: 520px; }
+  .hud { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 1.05rem; font-weight: bold; color: #111; background: rgba(255,255,255,0.95); border-radius: 16px; padding: 8px 12px; margin-bottom: 10px; }
+  .view { position: relative; width: 100%; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 0 rgba(0,0,0,0.25); background: #000; touch-action: none; }
+  #stage { position: absolute; left: 0; top: 0; width: 480px; height: 360px; transform-origin: 0 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  #stage canvas { position: absolute; left: 0; top: 0; width: 480px; height: 360px; }
+  #me { position: absolute; left: 0; top: 0; z-index: 2; }
+  #cvF { z-index: 3; pointer-events: none; }
+  .hint { text-align: center; color: #880e4f; font-size: .9rem; margin: 8px 0; font-weight: bold; line-height: 1.5; }
+  #grabBtn { display: block; width: 100%; height: 80px; margin-top: 8px; font-size: 1.7rem; font-weight: bold; border: none; border-radius: 18px; background: #ec407a; color: #fff; box-shadow: 0 6px 0 #ad1457; cursor: pointer; touch-action: none; }
+  #grabBtn:active { transform: translateY(4px); box-shadow: 0 2px 0 #ad1457; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.78); border-radius: 16px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 16px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 12px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="wrap">
+    <div class="hud"><span>🍬 <span id="rnd">1</span>/10こめ</span><span>🏆 ゲット <span id="won">0</span>こ</span><span>⭐ <span id="score">0</span>てん</span></div>
+    <div class="view" id="view">
+      <div id="stage"><canvas id="cvB" width="480" height="360"></canvas><div id="me"></div><canvas id="cvF" width="480" height="360"></canvas></div>
+      <div class="overlay" id="startOverlay">
+        <h2>🍬 リズム おかし</h2>
+        <p>
+          テーブルに おかしと とけいが あるよ。<br>
+          ながい <b>はり</b>が くるくる はやく まわるよ！<br>
+          はりが いちばん うえ（<b>12</b>）に<br>
+          <b>ぴったり</b> きたら <b>Aボタン</b>で パンと とろう！<br>
+          ３にんの ともだちも ねらっているよ。<br>
+          いちばん ぴったりの ひとが おかしを ゲット！<br>
+          ぴったり だと <b>けいけんち 2000</b>！
+        </p>
+        <button class="big-btn" id="startBtn">▶ スタート</button>
+      </div>
+      <div class="overlay hide" id="endOverlay">
+        <h2 id="endTitle">ゲームしゅうりょう！</h2>
+        <p id="endText"></p>
+        <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+      </div>
+    </div>
+    <div class="hint">はりが うえの 12に きた ときに <b>A</b>キー / タップ！（スペースも OK）</div>
+    <button id="grabBtn">🤚 A つかむ！</button>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=9"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $('muteBtn').addEventListener('click', () => { $('muteBtn').textContent = GameAudio.toggleMute() ? '🔇' : '🔊'; });
+    const SW = 480, SH = 360, CX = 240, CY = 195, CR = 60;
+    const stage = $('stage'), view = $('view'), cB = $('cvB').getContext('2d'), cF = $('cvF').getContext('2d');
+    function fit() { const k = view.clientWidth / SW; stage.style.transform = `scale(${k})`; view.style.height = (SH * k) + 'px'; }
+    window.addEventListener('resize', fit);
+
+    const ROUNDS = 10, REV = [4.0, 3.8, 3.5, 3.2, 3.0, 2.8, 2.6, 2.5, 2.4, 2.2];       // はりが 1しゅう する びょうすう
+    const CPU_SD = [9, 7, 5.5, 4.5, 4, 3.5, 3, 3, 2.5, 2.5];                               // ともだちの ずれの おおきさ（めもり）
+    const PEOPLE = [{ n: 'ゆうと', e: '👦', x: 62, y: 190 }, { n: 'みお', e: '👧', x: 240, y: 92 }, { n: 'たいが', e: '🧒', x: 418, y: 190 }];
+    const CAND = ['🍬', '🍭', '🍪', '🍩', '🧁', '🍰', '🍫', '🍡', '🍮', '🍦'];
+    const WIN_PERFECT = 1.5, WIN_GOOD = 5, WIN_CLOSE = 10;
+
+    let state = 'ready', score = 0, won = 0, round = 0, tally = [0, 0, 0, 0], R = null, floats = [], grabs = [], bigText = null, lastTick = -1;
+    const nowFn = () => performance.now() / 1000;
+    function emoDraw(c, ch, x, y, s) { c.fillStyle = '#000'; c.font = `${s}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ch, x, y); }
+    function gauss() { return (Math.random() + Math.random() + Math.random() - 1.5) * 1.15; }
+
+    function startRound() {
+      const tn = nowFn(), rev = REV[round]; R = { rev, tick: rev / 60, candy: CAND[round % CAND.length], t0: tn + 1.2, pressed: false, off: null, done: false, cpu: PEOPLE.map(() => gauss() * CPU_SD[round] * 1.4), resolveAt: 0 };
+      R.startAng = 0; R.cross = R.t0 + rev * (1.35 + Math.random() * 0.5);   // はりが 12に くる じかん（1.35〜1.85しゅうめ）
+      R.angle0 = -((R.cross - R.t0) / rev) * 360;   // すすむ かくどから ぎゃくさん（t0 の はりの いち）
+      state = 'round'; bigText = null; $('rnd').textContent = round + 1;
+    }
+    const handAngle = (tn) => { const a = R.angle0 + ((tn - R.t0) / R.rev) * 360; return ((a % 360) + 360) % 360; };   // 0 = 12じ（うえ）
+    function offTicks(tn) { const a = handAngle(tn); const d = Math.min(a, 360 - a); return d / 6; }
+
+    function press() {
+      if (state !== 'round' || !R || R.pressed) return; const tn = nowFn(); if (tn < R.t0) return;
+      R.pressed = true; R.pressT = tn; R.off = offTicks(tn); resolveRound(tn);
+    }
+    function resolveRound(tn) {
+      R.done = true; const mine = R.off, offs = [mine, ...R.cpu.map(Math.abs)];
+      let q = mine <= WIN_PERFECT ? 'p' : mine <= WIN_GOOD ? 'g' : mine <= WIN_CLOSE ? 'c' : 'm';
+      if (R.off === null) q = 'm';
+      // だれが おかしを とるか（いちばん ぴったりの ひと。10めもり いじょう ずれた ひとは とれない）
+      let win = -1, best = 99; offs.forEach((o, i) => { if (o <= WIN_CLOSE && o < best - 1e-9) { best = o; win = i; } });
+      if (win === 0 || (win === -1 && false)) { }
+      const myWin = win === 0; R.win = win; R.q = q; R.offs = offs;
+      const pts = (q === 'p' ? 5 : q === 'g' ? 3 : q === 'c' ? 1 : 0) + (myWin ? 2 : 0); score += pts; if (myWin) won++; $('score').textContent = score; $('won').textContent = won;
+      if (win >= 0) tally[win === 0 ? 0 : win]++;
+      const labels = { p: 'ぴったり！！', g: 'いいね！', c: 'おしい！', m: 'ミス…' }; const col = { p: '#ffeb3b', g: '#fff', c: '#ffcc80', m: '#ff5252' };
+      floats.push({ txt: labels[q], x: 105, y: 335, t: tn, color: col[q], size: 34 });
+      if (q === 'p') { bigText = { t: tn, a: 'すごい！', b: 'けいけんち 2000こ きます！' }; try { if (window.Hero && Hero.giveXp) Hero.giveXp(2000, '🍬 リズム おかし ぴったり！'); } catch (e) {} GameAudio.playClearFanfare(); }
+      else if (q === 'm') GameAudio.playFailBuzz(); else GameAudio.playClickTick();
+      grabs.push({ t: tn, win, candy: R.candy });
+      R.resolveAt = tn + 2.2;
+    }
+
+    function step() {
+      const tn = nowFn(); if (state === 'round' && R) {
+        if (tn > R.t0 && !R.done) {
+          const tk = Math.floor(handAngle(tn) / 30); if (tk !== lastTick) { lastTick = tk; tickSound(tk === 0); }
+          if (tn > R.cross + WIN_CLOSE * R.tick + 0.15) { R.pressed = true; R.off = null; floats.push({ txt: 'おしわすれ', x: 105, y: 305, t: tn, color: '#ff9e80', size: 24 }); resolveRound(tn); }
+        }
+        if (R.done && tn > R.resolveAt) { round++; if (round >= ROUNDS) endGame(); else startRound(); }
+      }
+      draw(tn);
+    }
+    let actx = null;
+    function tickSound(big) { if (GameAudio.isMuted()) return; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain(); o.type = 'square'; o.frequency.value = big ? 1500 : 900; g.gain.setValueAtTime(big ? 0.09 : 0.04, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.06); } catch (e) {} }
+
+    function draw(tn) {
+      cB.globalAlpha = 1; cF.clearRect(0, 0, SW, SH);
+      // へや・テーブル
+      const bg = cB.createLinearGradient(0, 0, 0, SH); bg.addColorStop(0, '#ffe0b2'); bg.addColorStop(1, '#f8bbd0'); cB.fillStyle = bg; cB.fillRect(0, 0, SW, SH);
+      cB.fillStyle = '#a1662f'; cB.beginPath(); cB.ellipse(CX, 205, 205, 128, 0, 0, 7); cB.fill(); cB.fillStyle = '#c68642'; cB.beginPath(); cB.ellipse(CX, 200, 198, 122, 0, 0, 7); cB.fill();
+      cB.fillStyle = '#fff8e1'; cB.beginPath(); cB.ellipse(CX, 200, 120, 100, 0, 0, 7); cB.fill();
+      // ともだち
+      PEOPLE.forEach((p, i) => { emoDraw(cB, p.e, p.x, p.y, 46); cB.font = 'bold 13px sans-serif'; cB.fillStyle = '#4e342e'; cB.textAlign = 'center'; cB.fillText(p.n, p.x, p.y + 34); cB.fillText(`${CAND[0]}×${tally[i + 1]}`, p.x, p.y + 50); });
+      cB.font = 'bold 14px sans-serif'; cB.fillStyle = '#4e342e'; cB.textAlign = 'left'; cB.fillText(`ぼく ${CAND[0]}×${tally[0]}`, 300, 338);
+      // とけい
+      cB.save(); cB.shadowColor = 'rgba(0,0,0,.35)'; cB.shadowBlur = 10; cB.fillStyle = '#fff'; cB.beginPath(); cB.arc(CX, CY, CR + 6, 0, 7); cB.fill(); cB.restore();
+      cB.strokeStyle = '#ec407a'; cB.lineWidth = 6; cB.beginPath(); cB.arc(CX, CY, CR + 4, 0, 7); cB.stroke();
+      for (let i = 0; i < 60; i++) { const a = i * Math.PI / 30 - Math.PI / 2, big = i % 5 === 0, r1 = CR - (big ? 10 : 5); cB.strokeStyle = '#333'; cB.lineWidth = big ? 2.5 : 1; cB.beginPath(); cB.moveTo(CX + Math.cos(a) * r1, CY + Math.sin(a) * r1); cB.lineTo(CX + Math.cos(a) * CR, CY + Math.sin(a) * CR); cB.stroke(); }
+      cB.fillStyle = '#d81b60'; cB.beginPath(); cB.moveTo(CX, CY - CR - 14); cB.lineTo(CX - 9, CY - CR - 28); cB.lineTo(CX + 9, CY - CR - 28); cB.fill();   // 12の しるし
+      cB.font = 'bold 15px sans-serif'; cB.fillStyle = '#333'; cB.textAlign = 'center'; cB.textBaseline = 'middle'; cB.fillText('12', CX, CY - CR + 22); cB.fillText('3', CX + CR - 20, CY); cB.fillText('6', CX, CY + CR - 20); cB.fillText('9', CX - CR + 20, CY);
+      // おかし（まんなか）
+      const candy = R ? R.candy : CAND[0]; const grabbed = R && R.done && tn - R.resolveAt + 2.2 > 0.35 && R.win !== undefined && R.win >= 0; if (!grabbed) emoDraw(cB, candy, CX, CY + 22, 30);
+      // はり
+      const ang = R && state === 'round' && tn >= R.t0 ? handAngle(tn) : (R ? R.angle0 : 0), rad = ang * Math.PI / 180 - Math.PI / 2;
+      const moving = R && state === 'round' && tn >= R.t0 && !R.done;
+      cB.strokeStyle = '#e53935'; cB.lineWidth = 2.5; cB.beginPath(); cB.moveTo(CX - Math.cos(rad) * 18, CY - Math.sin(rad) * 18); cB.lineTo(CX + Math.cos(rad) * (CR + 28), CY + Math.sin(rad) * (CR + 28)); cB.stroke();
+      cB.fillStyle = '#e53935'; cB.beginPath(); cB.arc(CX, CY, 5, 0, 7); cB.fill();
+      // よういの もじ
+      if (state === 'round' && R && tn < R.t0) { cF.font = 'bold 30px sans-serif'; cF.textAlign = 'center'; cF.lineWidth = 6; cF.strokeStyle = '#ad1457'; cF.fillStyle = '#fff'; const m = `つぎは ${R.candy}！`; cF.strokeText(m, 105, 335); cF.fillText(m, 105, 335); }
+      // だれが とった（パン！）
+      grabs = grabs.filter(g => tn - g.t < 2.0); grabs.forEach(g => {
+        const k = tn - g.t; if (k < 0.35) { const who = g.win < 0 ? null : g.win === 0 ? { x: CX, y: 300 } : PEOPLE[g.win - 1]; cF.font = 'bold 42px sans-serif'; cF.textAlign = 'center'; cF.lineWidth = 7; cF.strokeStyle = '#ad1457'; cF.fillStyle = '#fff'; cF.strokeText('パン！', CX + 70, CY - 10); cF.fillText('パン！', CX + 70, CY - 10); if (who) { const u = k / 0.35; emoDraw(cF, '🤚', CX + (who.x - CX) * u * 0.9, CY + (who.y - CY) * u * 0.9, 38); } }
+        else if (g.win >= 0) { const who = g.win === 0 ? { x: 330, y: 328 } : PEOPLE[g.win - 1]; const u = Math.min(1, (k - 0.35) / 0.5); emoDraw(cF, g.candy, CX + (who.x - CX) * u, CY + 22 + (who.y - CY - 22) * u, 30 + 6 * Math.sin(u * 3)); if (u >= 1 && k < 1.6) { cF.font = 'bold 16px sans-serif'; cF.fillStyle = '#fff'; cF.lineWidth = 4; cF.strokeStyle = '#000'; cF.textAlign = 'center'; const nm = g.win === 0 ? 'ぼくが ゲット！' : PEOPLE[g.win - 1].n + 'が ゲット！'; cF.strokeText(nm, who.x, who.y - 40); cF.fillText(nm, who.x, who.y - 40); } }
+      });
+      // ずれの めもり ひょうじ
+      if (R && R.done && R.offs) { R.offs.forEach((o, i) => { const pos = i === 0 ? { x: CX, y: 270 } : PEOPLE[i - 1]; const txt = o <= 20 ? `${o.toFixed(1)} めもり` : 'おそい'; cF.font = 'bold 14px sans-serif'; cF.textAlign = 'center'; cF.lineWidth = 3; cF.strokeStyle = '#000'; cF.fillStyle = i === R.win ? '#ffeb3b' : '#fff'; const yy = i === 0 ? pos.y : pos.y - 32; cF.strokeText(txt, pos.x + (i === 0 ? 96 : 0), yy); cF.fillText(txt, pos.x + (i === 0 ? 96 : 0), yy); }); }
+      // でっかい もじ（うえ）
+      if (bigText && tn - bigText.t < 2.2) { const k = tn - bigText.t, sc = 1 + Math.max(0, 0.3 - k) * 2; cF.save(); cF.translate(CX, 36); cF.scale(sc, sc); cF.textAlign = 'center'; cF.lineWidth = 8; cF.strokeStyle = '#b71c1c'; cF.fillStyle = '#ffeb3b'; cF.font = 'bold 34px sans-serif'; cF.strokeText(bigText.a, 0, -10); cF.fillText(bigText.a, 0, -10); cF.font = 'bold 29px sans-serif'; cF.strokeText(bigText.b, 0, 22); cF.fillText(bigText.b, 0, 22); cF.restore(); }
+      floats = floats.filter(f => tn - f.t < 1.6); floats.forEach(f => { const k = (tn - f.t) / 1.6; cF.globalAlpha = 1 - k * k; cF.font = `bold ${f.size}px sans-serif`; cF.textAlign = 'center'; cF.lineWidth = 6; cF.strokeStyle = '#000'; cF.strokeText(f.txt, f.x, f.y - k * 20); cF.fillStyle = f.color; cF.fillText(f.txt, f.x, f.y - k * 20); cF.globalAlpha = 1; });
+      const me = $('me'); me.style.transform = `translate(${CX - 17}px, ${SH - 78}px)`;
+    }
+
+    let raf = 0; function loop() { step(); raf = requestAnimationFrame(loop); }
+    function startGame() {
+      score = 0; won = 0; round = 0; tally = [0, 0, 0, 0]; floats = []; grabs = []; bigText = null; $('score').textContent = 0; $('won').textContent = 0;
+      ['startOverlay', 'endOverlay'].forEach(i => $(i).classList.add('hide')); GameAudio.playBGM(); startRound(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+    }
+    function endGame() {
+      state = 'over'; GameAudio.stopBGM(); $('endTitle').textContent = '🎉 ゲームしゅうりょう！';
+      $('endText').innerHTML = `おかしを ${won}こ ゲット！<br>⭐ ${score}てん`; $('endOverlay').classList.remove('hide');
+      if (score > 0) Leaderboard.showRankFlow({ gameId: 'okashi-clock', score, higherIsBetter: true, unit: 'てん', title: '🍬 リズム おかし ランキング' });
+    }
+    $('startBtn').addEventListener('click', startGame); $('retryBtn').addEventListener('click', startGame);
+    window.addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); if (k === 'a' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(); } });
+    view.addEventListener('pointerdown', (e) => { if (e.target.closest('.overlay')) return; e.preventDefault(); press(); });
+    $('grabBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+    (function waitHero() { if (window.Hero && Hero.figure) { $('me').innerHTML = Hero.figure(13, false, true); } else setTimeout(waitHero, 80); })();
+    fit(); draw(nowFn());
+  </script>
+</body>
+</html>
