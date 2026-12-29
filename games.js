@@ -814,4 +814,12 @@ const GAMES = [
     path: 'games/seesaw/index.html',
     desc: 'うさぎと シーソー！ うさぎが のる しゅんかんに スペースで ふみきって とぼう！',
   },
+  {
+    id: 'yurayura',
+    title: 'ひとりで ゆらゆら',
+    emoji: '🪢',
+    color: '#ffa726',
+    path: 'games/yurayura/index.html',
+    desc: 'ブランコが いちばん たかい ところで スペース！ とりが いたら おやすみ！',
+  },
 ];
