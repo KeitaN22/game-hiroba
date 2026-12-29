@@ -790,4 +790,12 @@ const GAMES = [
     path: 'games/moon-ghost/index.html',
     desc: 'おつきさまが はくしゅ！ そのあと でてくる おばけを やじるしの ほうこうへ おくりだそう！',
   },
+  {
+    id: 'hoop-jump',
+    title: 'そうすけの わっかくぐり',
+    emoji: '🎪',
+    color: '#039be5',
+    path: 'games/hoop-jump/index.html',
+    desc: '「パ・ピ・プ・ペ・ポ！」の「ポ」で スペースジャンプ！ わっかを くぐろう！',
+  },
 ];
