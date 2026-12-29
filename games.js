@@ -782,4 +782,12 @@ const GAMES = [
     path: 'games/veggie-prep/index.html',
     desc: 'とんでくる やさいを リズムに あわせて パン！と きろう！ コックさんの リズムゲーム！',
   },
+  {
+    id: 'moon-ghost',
+    title: 'そうすけの おつきさまと おばけ',
+    emoji: '🌙',
+    color: '#5e35b1',
+    path: 'games/moon-ghost/index.html',
+    desc: 'おつきさまが はくしゅ！ そのあと でてくる おばけを やじるしの ほうこうへ おくりだそう！',
+  },
 ];
