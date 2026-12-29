@@ -822,4 +822,12 @@ const GAMES = [
     path: 'games/yurayura/index.html',
     desc: 'ブランコが いちばん たかい ところで スペース！ とりが いたら おやすみ！',
   },
+  {
+    id: 'brothers',
+    title: 'ブラザーズ',
+    emoji: '🐸',
+    color: '#43a047',
+    path: 'games/brothers/index.html',
+    desc: 'かえるの きょうだいの「ケロ ケロ」を きいて、おなじ リズムで まねしよう！',
+  },
 ];
