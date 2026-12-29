@@ -806,4 +806,12 @@ const GAMES = [
     path: 'games/okashi-clock/index.html',
     desc: 'くるくる はやい はりが 12に ぴったり きたら Aボタンで パン！ おかしを ゲットしよう！（100こめ！）',
   },
+  {
+    id: 'seesaw',
+    title: 'ふたりで ぎったん',
+    emoji: '🐰',
+    color: '#8bc34a',
+    path: 'games/seesaw/index.html',
+    desc: 'うさぎと シーソー！ うさぎが のる しゅんかんに スペースで ふみきって とぼう！',
+  },
 ];

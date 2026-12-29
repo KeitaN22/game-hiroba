@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../../pause.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうすけの ふたりで ぎったん</title>
+<link rel="stylesheet" href="../../style.css">
+<style>
+  body { background: linear-gradient(180deg, #b3e5fc 0%, #f1f8e9 100%); background-attachment: fixed; }
+  .wrap { position: relative; width: 100%; max-width: 520px; }
+  .hud { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 1.05rem; font-weight: bold; color: #111; background: rgba(255,255,255,0.95); border-radius: 16px; padding: 8px 12px; margin-bottom: 10px; }
+  .view { position: relative; width: 100%; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 0 rgba(0,0,0,0.25); background: #000; touch-action: none; }
+  #stage { position: absolute; left: 0; top: 0; width: 480px; height: 320px; transform-origin: 0 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  #stage canvas { position: absolute; left: 0; top: 0; width: 480px; height: 320px; }
+  #player { position: absolute; left: 0; top: 0; z-index: 2; }
+  #cvF { z-index: 3; pointer-events: none; }
+  .hint { text-align: center; color: #01579b; font-size: .9rem; margin: 8px 0; font-weight: bold; line-height: 1.5; }
+  #pushBtn { display: block; width: 100%; height: 76px; margin-top: 8px; font-size: 1.5rem; font-weight: bold; border: none; border-radius: 18px; background: #ffb300; color: #4e342e; box-shadow: 0 6px 0 #c68400; cursor: pointer; touch-action: none; }
+  #pushBtn:active { transform: translateY(4px); box-shadow: 0 2px 0 #c68400; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.78); border-radius: 16px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-align: center; z-index: 10; padding: 16px; box-sizing: border-box; }
+  .overlay.hide { display: none !important; }
+  .overlay h2 { font-size: 1.6rem; margin: 6px 0; }
+  .overlay p { font-size: 1rem; margin: 6px 0 12px; line-height: 1.7; }
+</style>
+</head>
+<body class="game-body">
+  <a class="home-link" href="../../index.html">🏠 ホームにもどる</a>
+  <button class="mute-btn" id="muteBtn">🔊</button>
+
+  <div class="wrap">
+    <div class="hud"><span>🎵 ラウンド <span id="rnd">1</span>/5</span><span id="lives">❤️❤️❤️❤️❤️</span><span>⭐ <span id="score">0</span>てん</span></div>
+    <div class="view" id="view">
+      <div id="stage"><canvas id="cvB" width="480" height="320"></canvas><div id="player"></div><canvas id="cvF" width="480" height="320"></canvas></div>
+      <div class="overlay" id="startOverlay">
+        <h2>🐰 ふたりで ぎったん</h2>
+        <p>
+          シーソーで うさぎと ぎったん ばっこん！<br>
+          「ぎっ・ぎっ・<b>たん</b>」と うさぎが<br>
+          おりてきて シーソーに <b>のった</b> しゅんかんに<br>
+          <b>スペース</b>か <b>タップ</b>で ぎゅっと ふみきろう！<br>
+          ぴったりだと たかく とべるよ。<br>
+          ときどき「たた」と 2かい のる ときも あるよ！<br>
+          ミスは 5かいまで。5ラウンド！
+        </p>
+        <button class="big-btn" id="startBtn">▶ スタート</button>
+      </div>
+      <div class="overlay hide" id="endOverlay">
+        <h2 id="endTitle">ゲームしゅうりょう！</h2>
+        <p id="endText"></p>
+        <button class="big-btn" id="retryBtn">🔄 もういちど</button>
+      </div>
+    </div>
+    <div class="hint">うさぎが シーソーに のる しゅんかんに スペース / タップ！</div>
+    <button id="pushBtn">⬇ ふみきる！</button>
+  </div>
+
+  <script src="../../audio.js?v=13"></script>
+  <script src="../../leaderboard.js?v=9"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let muted = false;
+    $('muteBtn').addEventListener('click', () => { muted = GameAudio.toggleMute(); $('muteBtn').textContent = muted ? '🔇' : '🔊'; if (master) master.gain.value = muted ? 0 : 0.8; });
+
+    const SW = 480, SH = 320, GND = 270, PIV_X = 240, PIV_Y = 244, HALF = 118, ANG = 0.24;
+    const stage = $('stage'), view = $('view'), cB = $('cvB').getContext('2d'), cF = $('cvF').getContext('2d');
+    function fit() { const k = view.clientWidth / SW; stage.style.transform = `scale(${k})`; view.style.height = (SH * k) + 'px'; }
+    window.addEventListener('resize', fit);
+
+    const COUNTIN = 4, ROUNDS = 5, PHRASES = 6, WIN_P = 0.08, WIN_G = 0.17;
+    const BPMS = [96, 104, 112, 120, 128];
+    // 「たた」（2かい のる）の フレーズ
+    const DBL = [[0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 1], [0, 1, 0, 1, 0, 1], [1, 0, 1, 0, 1, 1], [1, 1, 0, 1, 1, 1]];
+    const HP = 112;   // うさぎの ジャンプの たかさ
+
+    // ---- おと ----
+    let ac = null, master = null, ctxBase = 0, perfBase = 0, scheduledEv = 0, sounds = [];
+    let nowFn = () => performance.now() / 1000;
+    function initAudio() {
+      try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); master = master || ac.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ac.destination); } catch (e) { ac = null; }
+    }
+    function tone(t, f, dur, type, vol, f2) {
+      if (!ac) return; const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(gn); gn.connect(master); o.start(t); o.stop(t + dur + 0.02);
+    }
+    function woodTick(t, f, vol) { tone(t, f, 0.07, 'square', vol); tone(t, f * 2, 0.04, 'triangle', vol * 0.6); }
+    function thump(t, vol) { tone(t, 190, 0.2, 'sine', vol, 60); tone(t, 900, 0.05, 'square', vol * 0.3); }
+    function playSound(s, t) {
+      if (s.kind === 'count') tone(t, s.last ? 1175 : 880, 0.09, 'square', 0.16);
+      else if (s.kind === 'gi') woodTick(t, 520, 0.16);
+      else if (s.kind === 'tan') thump(t, s.small ? 0.3 : 0.5);
+    }
+    function scheduleAudio() {
+      if (!ac || state !== 'play') return; const tNow = nowFn(), horizon = tNow + 0.35;
+      while (scheduledEv < sounds.length && sounds[scheduledEv].time <= horizon) { const s = sounds[scheduledEv++]; if (s.time >= tNow - 0.05) playSound(s, ctxBase + (s.time - perfBase)); }
+    }
+    function resultSound(q) { if (!ac) return; const t = ac.currentTime; if (q === 'm') { tone(t, 150, 0.22, 'sawtooth', 0.2, 70); return; } tone(t, 700, 0.25, 'triangle', 0.3, q === 'p' ? 1700 : 1200); tone(t + 0.08, 1000, 0.2, 'sine', 0.15, 1900); }
+    function pushSound() { if (ac) { tone(ac.currentTime, 420, 0.1, 'triangle', 0.25, 200); } }
+
+    // ---- ゲーム ----
+    let state = 'ready', t0 = 0, events = [], phr = [], lands = [], score = 0, lives = 5, curRound = 0, floats = [], pushAt = -9, heroReady = false, endT = 0;
+    function setLives() { $('lives').textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(5 - Math.max(0, lives)); }
+    function say(txt, x, y, color) { floats.push({ txt, x, y, t: nowFn(), color }); }
+
+    function buildEvents() {
+      events = []; phr = []; sounds = []; lands = []; const B0 = 60 / BPMS[0];
+      for (let i = 0; i < COUNTIN; i++) sounds.push({ time: t0 + i * B0, kind: 'count', last: i === COUNTIN - 1 });
+      let tcur = t0 + COUNTIN * B0; lands.push({ t: t0, side: 'me' });
+      for (let r = 0; r < ROUNDS; r++) {
+        const B = 60 / BPMS[r];
+        for (let p = 0; p < PHRASES; p++) {
+          const start = tcur, dbl = DBL[r][p] === 1, T = start + 2 * B, evT = dbl ? [T, T + 0.5 * B] : [T];
+          const L = evT[evT.length - 1], landMe = L + 2 * B;
+          sounds.push({ time: start, kind: 'gi' }, { time: start + B, kind: 'gi' }); evT.forEach((tt, i) => sounds.push({ time: tt, kind: 'tan', small: i > 0 }));
+          const evs = evT.map(tt => ({ T: tt, round: r, res: null, ph: null }));
+          const ph = { start, T, B, dbl, L, landMe, evs, hmax: null }; evs.forEach(e => { e.ph = ph; events.push(e); }); phr.push(ph);
+          evT.forEach(tt => lands.push({ t: tt, side: 'bunny' })); lands.push({ t: landMe, side: 'me' });
+          tcur = landMe;
+        }
+      }
+      sounds.sort((a, b) => a.time - b.time); lands.sort((a, b) => a.t - b.t); scheduledEv = 0; endT = tcur;
+    }
+
+    function hBunny(tn) {   // うさぎの たかさ
+      for (const p of phr) { if (tn >= p.start && tn < p.T) { const k = (tn - p.start) / (p.T - p.start); return 4 * HP * k * (1 - k); } if (p.dbl && tn >= p.T && tn < p.L) { const k = (tn - p.T) / (p.L - p.T); return 4 * 26 * k * (1 - k); } }
+      return 0;
+    }
+    function hMe(tn) {   // ソウスケの たかさ
+      for (const p of phr) { if (tn >= p.L && tn < p.landMe) { const k = (tn - p.L) / (p.landMe - p.L), hm = p.hmax === null ? 60 : p.hmax; return 4 * hm * k * (1 - k); } }
+      return 0;
+    }
+    function plankAngle(tn) {
+      let li = -1; for (let i = 0; i < lands.length; i++) { if (lands[i].t <= tn) li = i; else break; }
+      const tg = (s) => s === 'bunny' ? ANG : -ANG; if (li < 0) return -ANG;
+      const cur = tg(lands[li].side), prev = li > 0 ? tg(lands[li - 1].side) : -ANG, k = Math.min(1, (tn - lands[li].t) / 0.12);
+      return prev + (cur - prev) * (1 - Math.pow(1 - k, 2));
+    }
+
+    function press() {
+      if (state !== 'play') return; const tn = nowFn(); pushAt = tn; pushSound();
+      let best = null, bd = 9; events.forEach(e => { if (e.res === null) { const d = Math.abs(tn - e.T); if (d < bd) { bd = d; best = e; } } });
+      if (!best || bd > 0.32) return; best.d = tn - best.T; best.res = Math.abs(best.d) <= WIN_P ? 'p' : Math.abs(best.d) <= WIN_G ? 'g' : 'm'; apply(best, tn);
+    }
+    function apply(e, tn) {
+      const q = e.res; if (e.ph.evs[e.ph.evs.length - 1] === e) e.ph.hmax = q === 'p' ? 124 : q === 'g' ? 96 : 28;
+      if (q === 'm') { loseLife(); say(e.d === undefined ? 'おして！' : e.d < 0 ? 'はやい！' : 'おそい！', 150, 140, '#ff5252'); resultSound('m'); return; }
+      score += q === 'p' ? 3 : 1; $('score').textContent = score; say(q === 'p' ? 'かんぺき！' : 'いいね！', 150, 140, q === 'p' ? '#ffeb3b' : '#fff'); resultSound(q);
+    }
+    function loseLife() { lives--; setLives(); if (lives <= 0) endGame(false); }
+
+    function step() {
+      const tn = nowFn(); scheduleAudio();
+      if (state === 'play') {
+        events.forEach(e => { if (e.res === null && tn > e.T + WIN_G + 0.04) { e.res = 'm'; apply(e, tn); } });
+        phr.forEach(p => { if (p.hmax === null && tn >= p.L) p.hmax = p.evs[p.evs.length - 1].res === 'p' ? 124 : p.evs[p.evs.length - 1].res === 'g' ? 96 : 28; });
+        const cp = phr.find(p => tn < p.landMe) || phr[phr.length - 1]; curRound = cp.evs[0].round; $('rnd').textContent = curRound + 1;
+        if (state === 'play' && tn > endT + 0.5) endGame(true);
+      }
+      draw(tn);
+    }
+    function draw(tn) {
+      cB.globalAlpha = 1; cF.clearRect(0, 0, SW, SH);
+      const bg = cB.createLinearGradient(0, 0, 0, SH); bg.addColorStop(0, '#81d4fa'); bg.addColorStop(0.7, '#e1f5fe'); bg.addColorStop(1, '#e1f5fe'); cB.fillStyle = bg; cB.fillRect(0, 0, SW, SH);
+      cB.fillStyle = 'rgba(255,255,255,.9)'; [[60, 50], [230, 35], [380, 65]].forEach(([x, y]) => { const xx = ((x - tn * 8) % 560 + 560) % 560 - 40; cB.beginPath(); cB.arc(xx, y, 18, 0, 7); cB.arc(xx + 20, y + 4, 22, 0, 7); cB.arc(xx + 42, y, 16, 0, 7); cB.fill(); });
+      cB.fillStyle = '#a5d6a7'; cB.beginPath(); cB.moveTo(0, GND); cB.lineTo(0, 190); cB.quadraticCurveTo(120, 140, 230, 195); cB.quadraticCurveTo(350, 150, 480, 185); cB.lineTo(480, GND); cB.fill();
+      cB.fillStyle = '#8bc34a'; cB.fillRect(0, GND, SW, SH - GND); cB.fillStyle = '#c5e1a5'; cB.fillRect(0, GND, SW, 6);
+      // シーソー
+      const a = plankAngle(tn), ca = Math.cos(a), sa = Math.sin(a);
+      cB.fillStyle = '#8d6e63'; cB.beginPath(); cB.moveTo(PIV_X, PIV_Y); cB.lineTo(PIV_X - 26, GND + 2); cB.lineTo(PIV_X + 26, GND + 2); cB.closePath(); cB.fill();
+      cB.save(); cB.translate(PIV_X, PIV_Y); cB.rotate(a); cB.fillStyle = '#ffb74d'; cB.fillRect(-HALF - 12, -7, 2 * HALF + 24, 12); cB.fillStyle = '#e65100'; cB.fillRect(-HALF - 12, -7, 2 * HALF + 24, 3);
+      cB.fillStyle = '#6d4c41'; cB.fillRect(-HALF + 5, -13, 10, 8); cB.fillRect(HALF - 15, -13, 10, 8); cB.restore();
+      cB.fillStyle = '#5d4037'; cB.beginPath(); cB.arc(PIV_X, PIV_Y, 6, 0, 7); cB.fill();
+      const endMeX = PIV_X - 82 * ca, endMeY = PIV_Y - 82 * sa - 8, endBX = PIV_X + 82 * ca, endBY = PIV_Y + 82 * sa - 8;
+      // うさぎ
+      const hb = hBunny(tn); cF.save(); cF.font = '54px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; cF.textAlign = 'center'; cF.textBaseline = 'alphabetic'; cF.fillStyle = '#000';
+      const squash = hb === 0 && lands.some(l => l.side === 'bunny' && tn - l.t >= 0 && tn - l.t < 0.1) ? 0.85 : 1;
+      cF.translate(endBX, endBY - hb); cF.scale(1, squash); cF.fillText('🐰', 0, 0); cF.restore();
+      // ソウスケ
+      const h = hMe(tn), pushed = tn - pushAt < 0.12 && h === 0, el = $('player'); const ph = el.firstChild ? parseFloat(el.firstChild.getAttribute('height')) || 75 : 75;
+      el.style.transform = `translate(${endMeX - 20}px, ${endMeY - h - ph + 8 + (pushed ? 6 : 0)}px) rotate(${h > 20 ? Math.sin(tn * 8) * 8 : 0}deg)`;
+      // うさぎの かげ・ソウスケの かげ
+      cB.fillStyle = 'rgba(0,0,0,.15)'; cB.beginPath(); cB.ellipse(endBX, GND + 6, 22 - hb * 0.08, 5, 0, 0, 7); cB.fill(); cB.beginPath(); cB.ellipse(endMeX, GND + 6, 20 - h * 0.08, 5, 0, 0, 7); cB.fill();
+      floats = floats.filter(f => tn - f.t < 0.8); floats.forEach(f => { const k = (tn - f.t) / 0.8; cF.globalAlpha = 1 - k; cF.font = 'bold 26px sans-serif'; cF.textAlign = 'center'; cF.lineWidth = 5; cF.strokeStyle = '#000'; cF.strokeText(f.txt, f.x, f.y - k * 30); cF.fillStyle = f.color; cF.fillText(f.txt, f.x, f.y - k * 30); cF.globalAlpha = 1; });
+      if (state === 'play' && tn < t0 + COUNTIN * 60 / BPMS[0]) { const n = Math.floor((tn - t0) / (60 / BPMS[0])) + 1; cF.font = 'bold 90px sans-serif'; cF.textAlign = 'center'; cF.lineWidth = 8; cF.strokeStyle = '#000'; cF.fillStyle = '#fff'; cF.strokeText(n, 240, 120); cF.fillText(n, 240, 120); }
+    }
+
+    let raf = 0;
+    function loop() { step(); raf = requestAnimationFrame(loop); }
+    function startGame() {
+      initAudio(); score = 0; lives = 5; curRound = 0; floats = []; pushAt = -9; $('score').textContent = 0; $('rnd').textContent = 1; setLives();
+      ['startOverlay', 'endOverlay'].forEach(i => $(i).classList.add('hide'));
+      ctxBase = ac ? ac.currentTime + 0.1 : 0; perfBase = nowFn() + 0.1; t0 = perfBase; buildEvents(); state = 'play';
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+    }
+    function endGame(clear) {
+      state = 'over'; $('endTitle').textContent = clear ? '🎉 ぜんぶ クリア！' : '😢 ざんねん…';
+      $('endText').innerHTML = `${clear ? '5ラウンド ぜんぶ やりとげたよ！' : 'ミスが 5かいに なっちゃった'}<br>⭐ ${score}てん`; $('endOverlay').classList.remove('hide');
+      if (score > 0) Leaderboard.showRankFlow({ gameId: 'seesaw', score, higherIsBetter: true, unit: 'てん', title: '🐰 ふたりで ぎったん ランキング' });
+    }
+    $('startBtn').addEventListener('click', startGame); $('retryBtn').addEventListener('click', startGame);
+    window.addEventListener('keydown', (e) => { if (e.code === 'Space' || e.key === 'ArrowDown') { e.preventDefault(); if (!e.repeat) press(); } });
+    view.addEventListener('pointerdown', (e) => { if (e.target.closest('.overlay')) return; e.preventDefault(); press(); });
+    $('pushBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+    (function waitHero() { if (window.Hero && Hero.figure) { $('player').innerHTML = Hero.figure(16, false, true); heroReady = true; fit(); draw(nowFn()); } else setTimeout(waitHero, 80); })();
+    fit(); draw(nowFn());
+  </script>
+</body>
+</html>
